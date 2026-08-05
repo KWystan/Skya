@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>SkyPlan — Calendar Prototype</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: { extend: { fontFamily: { sans: ['Manrope','ui-sans-serif','system-ui','sans-serif'] } } }
+  };
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/manrope@5.0.20/400.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/manrope@5.0.20/500.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/manrope@5.0.20/600.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/manrope@5.0.20/700.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/manrope@5.0.20/800.css" />
+<style>
+  html { -webkit-tap-highlight-color: transparent; }
+  body { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+
+  @keyframes popIn { from { opacity: 0; transform: scale(.95) translateY(-6px); } to { opacity: 1; transform: none; } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes slideUp { from { transform: translate(-50%, 100%); } to { transform: translate(-50%, 0); } }
+  @keyframes drift { 0%,100% { transform: translateX(0); } 50% { transform: translateX(10px); } }
+
+  .anim-pop { animation: popIn .18s ease-out both; }
+  .fade-in { animation: fadeIn .28s ease-out both; }
+  .sheet-in { animation: slideUp .32s cubic-bezier(.32,.72,.24,1) both; }
+  .cloud { position: absolute; background: rgba(255,255,255,.85); border-radius: 9999px; pointer-events: none; animation: drift 7s ease-in-out infinite; }
+
+  input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; }
+</style>
+</head>
+<body class="min-h-dvh bg-gradient-to-b from-sky-300 via-sky-200 to-blue-100">
+
+<!-- ══════════════ APP SHELL ══════════════ -->
+<div id="app" class="relative max-w-[430px] mx-auto min-h-dvh bg-gradient-to-b from-sky-100 via-sky-50 to-white sm:shadow-2xl sm:shadow-sky-900/20 overflow-x-clip" style="padding-top:max(14px, env(safe-area-inset-top))">
+
+  <!-- decorative clouds -->
+  <div class="cloud w-40 h-10 top-6 -left-8 opacity-70 blur-[1px]"></div>
+  <div class="cloud w-24 h-7 top-16 right-2 opacity-60 blur-[1px]" style="animation-delay:1.4s"></div>
+  <div class="cloud w-16 h-5 top-2 left-1/2 opacity-50 blur-[1px]" style="animation-delay:2.6s"></div>
+
+  <div class="relative px-4 pb-36">
+
+    <!-- ── Top bar ── -->
+    <header class="flex items-center justify-between pt-2">
+      <button id="avatarBtn" class="flex items-center gap-3 active:scale-95 transition">
+        <span class="relative w-11 h-11 rounded-full bg-gradient-to-br from-sky-400 to-blue-600 text-white font-extrabold flex items-center justify-center shadow-md shadow-sky-300/60">M
+          <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white"></span>
+        </span>
+        <span class="text-left">
+          <span class="block text-[11px] font-semibold text-sky-600/80 leading-none">Good day ☁️</span>
+          <span class="block text-[15px] font-extrabold text-slate-800 leading-tight">Maya Skye</span>
+        </span>
+      </button>
+      <button id="bellBtn" aria-label="Notifications" class="w-10 h-10 rounded-full bg-white/80 border border-sky-100 shadow-sm flex items-center justify-center text-slate-500 active:scale-90 transition">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      </button>
+    </header>
+
+    <!-- ── Segmented view switcher ── -->
+    <div class="relative mt-4 bg-white/80 backdrop-blur rounded-full p-1 shadow-sm border border-sky-100 grid grid-cols-2 select-none">
+      <div id="segInd" class="absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-gradient-to-br from-sky-400 to-blue-500 shadow-md shadow-sky-300/60 transition-transform duration-300 ease-out"></div>
+      <button data-viewbtn="calendar" class="relative z-10 flex items-center justify-center gap-1.5 py-2.5 text-[13px] font-extrabold rounded-full transition-colors">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        Calendar
+      </button>
+      <button data-viewbtn="activity" class="relative z-10 flex items-center justify-center gap-1.5 py-2.5 text-[13px] font-extrabold rounded-full transition-colors">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        Activity
+      </button>
+    </div>
+
+    <!-- ── Month / Year selector row ── -->
+    <div class="flex items-center justify-between mt-5">
+      <div class="flex items-center gap-2">
+        <!-- pop-group: month/year dropdown -->
+        <div class="pop-group relative">
+          <button id="monthBtn" class="flex items-center gap-1.5 text-[19px] font-extrabold text-slate-800 active:scale-95 transition">
+            <span id="monthLabel">Feb, 2025</span>
+            <svg id="monthChev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="text-sky-500 transition-transform"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <!-- Month/Year popover -->
+          <div id="monthPop" class="hidden absolute left-0 top-[calc(100%+8px)] z-40 w-[264px] bg-white rounded-3xl shadow-xl shadow-sky-900/15 border border-sky-100 p-4 anim-pop">
+            <div class="flex items-center justify-between mb-3">
+              <button data-ydelta="-1" class="w-8 h-8 rounded-full bg-sky-50 text-sky-600 flex items-center justify-center active:scale-90 transition font-bold">‹</button>
+              <p id="popYear" class="text-[15px] font-extrabold text-slate-800">2025</p>
+              <button data-ydelta="1" class="w-8 h-8 rounded-full bg-sky-50 text-sky-600 flex items-center justify-center active:scale-90 transition font-bold">›</button>
+            </div>
+            <div id="popMonths" class="grid grid-cols-4 gap-1.5"></div>
+            <button data-jumptoday class="mt-3 w-full py-2 rounded-xl bg-sky-50 text-sky-600 text-xs font-extrabold active:scale-95 transition">Jump to today · Aug 2026</button>
+          </div>
+        </div>
+        <button id="prevMonth" aria-label="Previous month" class="w-8 h-8 rounded-full bg-white border border-sky-100 shadow-sm flex items-center justify-center text-slate-500 active:scale-90 transition">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <button id="nextMonth" aria-label="Next month" class="w-8 h-8 rounded-full bg-white border border-sky-100 shadow-sm flex items-center justify-center text-slate-500 active:scale-90 transition">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+      <button id="todayChip" class="text-xs font-extrabold text-sky-600 bg-sky-100/90 px-3.5 py-2 rounded-full active:scale-95 transition shadow-sm">Today</button>
+    </div>
+
+    <!-- ══════════ PANEL: CALENDAR ══════════ -->
+    <main id="panelCalendar" class="mt-4 fade-in select-none">
+      <div class="bg-white rounded-3xl shadow-lg shadow-sky-200/50 border border-sky-100/70 p-3">
+        <!-- Week strip -->
+        <div id="weekStrip" class="flex gap-1.5 overflow-x-auto no-scrollbar"></div>
+        <div class="h-px bg-sky-100 my-3"></div>
+        <!-- Day-of-week headers -->
+        <div id="dowHeader" class="grid grid-cols-7 mb-1"></div>
+        <!-- Month grid -->
+        <div id="gridWeeks"></div>
+      </div>
+
+      <!-- Selected-day agenda -->
+      <div class="mt-3 bg-white/90 rounded-3xl border border-sky-100 shadow-sm shadow-sky-100/60 p-4">
+        <div class="flex items-center justify-between mb-2">
+          <p id="agendaTitle" class="text-sm font-extrabold text-slate-800"></p>
+          <span id="agendaCount" class="text-[11px] font-bold text-sky-500 bg-sky-50 px-2.5 py-1 rounded-full"></span>
+        </div>
+        <div id="agendaList" class="space-y-2"></div>
+      </div>
+
+      <!-- ── Daily Notes · repeating routines ── -->
+      <div class="mt-3 bg-white rounded-3xl border border-sky-100 shadow-sm shadow-sky-100/60 p-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-full bg-gradient-to-br from-sky-100 to-blue-100 text-sky-600 flex items-center justify-center">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+            </span>
+            <p class="text-sm font-extrabold text-slate-800">Daily Notes</p>
+          </div>
+          <button id="noteNewBtn" class="text-xs font-extrabold text-sky-600 bg-sky-50 hover:bg-sky-100 px-3.5 py-2 rounded-full active:scale-95 transition shadow-sm">＋ New</button>
+        </div>
+        <p class="text-[11px] font-semibold text-slate-400 mt-1.5 mb-3">Repeating routines · check-off for <span id="noteDateHint" class="text-sky-500 font-extrabold"></span></p>
+
+        <!-- inline new-note form -->
+        <div id="noteForm" class="hidden mb-3 bg-sky-50/60 border border-sky-100 rounded-2xl p-3 space-y-2.5 anim-pop">
+          <div id="fnEmojis" class="flex gap-1.5 flex-wrap"></div>
+          <input id="fnTitle" type="text" placeholder="e.g. Evening reading" class="w-full bg-white border border-sky-100 rounded-xl px-3.5 py-2.5 text-[13px] font-bold text-slate-800 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+          <div id="fnRepeats" class="grid grid-cols-4 gap-1.5"></div>
+          <div id="fnDays" class="hidden grid grid-cols-7 gap-1"></div>
+          <div class="flex items-center gap-2">
+            <label class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Time · optional</label>
+            <input id="fnTime" type="time" class="ml-auto bg-white border border-sky-100 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+          </div>
+          <div class="flex gap-2 pt-0.5">
+            <button id="fnCancel" class="flex-1 py-2.5 rounded-xl bg-white border border-sky-100 text-slate-500 text-xs font-extrabold active:scale-95 transition">Cancel</button>
+            <button id="fnSave" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 text-white text-xs font-extrabold shadow-md shadow-sky-300/50 active:scale-95 transition">Add note ↻</button>
+          </div>
+        </div>
+
+        <div id="notesList" class="space-y-2"></div>
+      </div>
+    </main>
+
+    <!-- ══════════ PANEL: ACTIVITY ══════════ -->
+    <main id="panelActivity" class="mt-4 hidden">
+      <!-- Inline filter dropdown -->
+      <div class="flex items-center justify-between mb-1">
+        <div class="pop-group relative">
+          <button id="filterBtn" class="flex items-center gap-1.5 bg-white border border-sky-100 shadow-sm rounded-full pl-3.5 pr-2.5 py-2 text-[13px] font-extrabold text-slate-700 active:scale-95 transition">
+            <span id="filterDot" class="w-2 h-2 rounded-full bg-sky-400"></span>
+            <span id="filterLabel">All Tasks</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="text-slate-400"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div id="filterPop" class="hidden absolute left-0 top-[calc(100%+8px)] z-40 w-[200px] bg-white rounded-2xl shadow-xl shadow-sky-900/15 border border-sky-100 p-1.5 anim-pop"></div>
+        </div>
+        <p id="countLabel" class="text-xs font-bold text-slate-400"></p>
+      </div>
+      <div id="actList"></div>
+    </main>
+
+  </div>
+</div>
+
+<!-- ══════════════ FLOATING BOTTOM NAV ══════════════ -->
+<nav class="fixed bottom-3 left-1/2 -translate-x-1/2 w-[min(400px,calc(100%-20px))] z-40" style="margin-bottom:env(safe-area-inset-bottom)">
+  <div class="relative bg-white/95 backdrop-blur rounded-[30px] shadow-xl shadow-sky-900/15 border border-white h-[62px] grid grid-cols-5 place-items-center px-2">
+    <button id="navCal" aria-label="Calendar" class="w-11 h-11 rounded-full flex items-center justify-center transition active:scale-90">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+    </button>
+    <button id="navAct" aria-label="Activity" class="w-11 h-11 rounded-full flex items-center justify-center transition active:scale-90">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+    </button>
+    <button id="navPlus" aria-label="Add task" class="w-[58px] h-[58px] -mt-8 rounded-full bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-lg shadow-sky-500/50 border-4 border-sky-50 flex items-center justify-center active:scale-90 transition">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button id="navBell" aria-label="Alerts" class="w-11 h-11 rounded-full flex items-center justify-center text-slate-400 transition active:scale-90">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+    </button>
+    <button id="navUser" aria-label="Profile" class="w-11 h-11 rounded-full flex items-center justify-center text-slate-400 transition active:scale-90">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    </button>
+  </div>
+</nav>
+
+<!-- ══════════════ ADD-TASK BOTTOM SHEET ══════════════ -->
+<div id="sheetWrap" class="hidden fixed inset-0 z-50">
+  <div id="sheetBackdrop" class="absolute inset-0 bg-sky-950/40 backdrop-blur-[2px]"></div>
+  <div class="sheet-in absolute bottom-0 left-1/2 w-[min(430px,100%)] bg-white rounded-t-[30px] px-5 pt-3 pb-8" style="padding-bottom:calc(28px + env(safe-area-inset-bottom))">
+    <div class="w-10 h-1.5 rounded-full bg-slate-200 mx-auto mb-4"></div>
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-extrabold text-slate-800">New Task ✨</h2>
+      <button id="sheetClose" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center active:scale-90 transition font-bold">✕</button>
+    </div>
+
+    <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Task name</label>
+    <input id="fTitle" type="text" placeholder="e.g. Ship onboarding flow" class="w-full bg-sky-50 border border-sky-100 rounded-2xl px-4 py-3 text-[15px] font-semibold text-slate-800 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+
+    <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mt-4 mb-1.5">Category</label>
+    <div id="fCats" class="grid grid-cols-4 gap-2"></div>
+
+    <div class="flex gap-3 mt-4">
+      <div class="flex-1">
+        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Start date</label>
+        <input id="fStart" type="date" class="w-full bg-sky-50 border border-sky-100 rounded-2xl px-3 py-3 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+      </div>
+      <div id="fEndWrap" class="flex-1 hidden">
+        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">End date</label>
+        <input id="fEnd" type="date" class="w-full bg-sky-50 border border-sky-100 rounded-2xl px-3 py-3 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between mt-4 bg-sky-50/70 border border-sky-100 rounded-2xl px-4 py-3">
+      <p class="text-sm font-bold text-slate-700">Multi-day span</p>
+      <button id="fMulti" role="switch" aria-checked="false" class="w-12 h-7 rounded-full bg-slate-200 relative transition-colors">
+        <span id="fMultiKnob" class="absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow transition-transform"></span>
+      </button>
+    </div>
+
+    <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mt-4 mb-1.5">Priority</label>
+    <div id="fPrio" class="grid grid-cols-3 gap-2"></div>
+
+    <button id="fSave" class="mt-6 w-full py-4 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-600 text-white text-[15px] font-extrabold shadow-lg shadow-sky-400/40 active:scale-[.98] transition">Add task</button>
+  </div>
+</div>
+
+<!-- ══════════════ TOAST ══════════════ -->
+<div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-[96px] z-[60] bg-slate-800/95 text-white text-[13px] font-bold px-4 py-2.5 rounded-full shadow-xl opacity-0 translate-y-2 pointer-events-none transition-all duration-300 whitespace-nowrap"></div>
+
+<script>
+/* ═══════════════ helpers ═══════════════ */
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DOW = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const pad = n => String(n).padStart(2,'0');
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseKey = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y, m-1, d, 12); };
+const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const mondayOf = d => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay()+6)%7)); return x; };
+const daysBetween = (a,b) => Math.round((b-a)/86400000);
+const clampDay = (y,m,day) => Math.min(day, new Date(y, m+1, 0).getDate());
+const makeKey = (y,m,day) => `${y}-${pad(m+1)}-${pad(clampDay(y,m,day))}`;
+
+const CHECK_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
+const REPEAT_SVG = `<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>`;
+const TRASH_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
+
+const CATS = {
+  work:     { label:'Work',     emoji:'💼', bar:'bg-sky-500',    dot:'bg-sky-400',    chip:'bg-sky-100 text-sky-600',       ring:'ring-sky-400' },
+  health:   { label:'Health',   emoji:'🩺', bar:'bg-rose-400',   dot:'bg-rose-400',   chip:'bg-rose-100 text-rose-600',     ring:'ring-rose-400' },
+  personal: { label:'Personal', emoji:'🌿', bar:'bg-violet-400', dot:'bg-violet-400', chip:'bg-violet-100 text-violet-600', ring:'ring-violet-400' },
+  deadline: { label:'Deadline', emoji:'⚡', bar:'bg-amber-400',  dot:'bg-amber-400',  chip:'bg-amber-100 text-amber-600',   ring:'ring-amber-400' },
+};
+const FILTERS = [{ id:'all', label:'All Tasks', dot:'bg-sky-400' }, ...Object.entries(CATS).map(([id,c]) => ({ id, label:c.label, dot:c.dot }))];
+
+function fmtRange(ev){
+  const s = parseKey(ev.start), e = parseKey(ev.end);
+  if (ev.start === ev.end) return `${MONTHS[s.getMonth()]} ${s.getDate()}`;
+  if (s.getMonth() === e.getMonth()) return `${MONTHS[s.getMonth()]} ${s.getDate()} – ${e.getDate()}`;
+  return `${MONTHS[s.getMonth()]} ${s.getDate()} – ${MONTHS[e.getMonth()]} ${e.getDate()}`;
+}
+const isMulti = ev => ev.start !== ev.end;
+const spanDays = ev => daysBetween(parseKey(ev.start), parseKey(ev.end)) + 1;
+
+/* ═══════════════ state & data ═══════════════ */
+const TODAY = new Date(2026, 7, 5, 12);
+let viewY = 2025, viewM = 1;
+let selected = new Date(2025, 1, 21, 12);
+let view = 'calendar', filter = 'all', popYear = 2025;
+let addCat = 'work', addPrio = 'normal', multiOn = false;
+
+let evSeq = 1;
+const E = (title, cat, start, end, priority) => ({ id:'e'+(evSeq++), title, cat, start, end: end||start, priority: priority||'normal', done:false });
+
+const CURATED_FEB25 = [
+  E('Sickness','health','2025-02-03','2025-02-05'),
+  E('Pay rent','deadline','2025-02-07',null,'high'),
+  E('Design sprint','work','2025-02-10','2025-02-12'),
+  E('1:1 meetings','personal','2025-02-12','2025-02-13'),
+  E('Gym reset','health','2025-02-17','2025-02-19'),
+  E('Workday: Focus block','work','2025-02-18','2025-02-21'),
+  E('Submit Q1 report','deadline','2025-02-21',null,'high'),
+  E("Anna's birthday","personal",'2025-02-26'),
+  E('Dentist check-up','health','2025-02-27'),
+];
+
+function genMonth(y,m){
+  const h = (y*7 + m*13 + 3) % 4;
+  const work = ['Team sprint','Product week','Deep work','Client project'][h];
+  const health = ['Gym focus','Wellness days','Recovery block','Yoga week'][h];
+  const personal = ['City trip','Family visit','Cabin weekend','Beach days'][h];
+  const dead = ['Monthly report','Submit review','Rent due','Tax filing'][h];
+  return [
+    E(health,'health', makeKey(y,m,4), makeKey(y,m,6)),
+    E(work,'work', makeKey(y,m,8), makeKey(y,m,11)),
+    E(personal,'personal', makeKey(y,m,18), makeKey(y,m,20)),
+    E(dead,'deadline', makeKey(y,m,26), null, 'high'),
+  ];
+}
+
+const cache = new Map();
+function baseEvents(y,m){
+  const k = `${y}-${m}`;
+  if (!cache.has(k)) cache.set(k, (y===2025 && m===1) ? CURATED_FEB25 : genMonth(y,m));
+  return cache.get(k);
+}
+const userEvents = [];
+function viewEvents(y,m){
+  const first = makeKey(y,m,1), last = makeKey(y,m, new Date(y,m+1,0).getDate());
+  const overlap = ev => ev.start <= last && ev.end >= first;
+  return [...baseEvents(y,m), ...userEvents.filter(overlap)];
+}
+function findEvent(id){
+  for (const arr of cache.values()) { const f = arr.find(e=>e.id===id); if (f) return f; }
+  return userEvents.find(e=>e.id===id);
+}
+const dotsFor = k => viewEvents(viewY,viewM).filter(ev => ev.start===ev.end && ev.start===k);
+const covering = k => viewEvents(viewY,viewM).filter(ev => ev.start<=k && ev.end>=k);
+
+/* ═══════════════ daily notes (repeating routines) ═══════════════ */
+let noteSeq = 1;
+const N = (title, emoji, repeat, days, time) => ({ id:'n'+(noteSeq++), title, emoji, repeat, days: days||[], time: time||null, doneOn: [] });
+let notes = [
+  N('Morning stretch','🧘','daily'),
+  N('Team standup','💬','weekdays',null,'09:30'),
+  N('Water the plants','🌿','custom',[0,2,4]),
+];
+let fNote = { emoji:'☀️', repeat:'daily', days:[0], time:'' };
+const NOTE_EMOJIS = ['☀️','🧘','💧','📚','🏃','🌿','💊','🎯'];
+
+function noteMatches(n, date){
+  const dow = (date.getDay()+6)%7; // Mon=0
+  if (n.repeat==='daily') return true;
+  if (n.repeat==='weekdays') return dow < 5;
+  if (n.repeat==='weekends') return dow >= 5;
+  return n.days.includes(dow);
+}
+function repeatLabel(n){
+  if (n.repeat==='daily') return 'Every day';
+  if (n.repeat==='weekdays') return 'Weekdays';
+  if (n.repeat==='weekends') return 'Weekends';
+  return n.days.slice().sort().map(i=>DOW[i][0]).join(' ');
+}
+function toggleNoteDone(id){
+  const n = notes.find(x=>x.id===id); if (!n) return;
+  const k = keyOf(selected);
+  const i = n.doneOn.indexOf(k);
+  if (i>=0) n.doneOn.splice(i,1); else n.doneOn.push(k);
+  renderNotes(); renderAgenda();
+}
+
+/* ═══════════════ tiny dom utils ═══════════════ */
+const $ = s => document.querySelector(s);
+let toastTimer;
+function showToast(msg){
+  const t = $('#toast'); t.textContent = msg;
+  t.classList.remove('opacity-0','translate-y-2'); t.classList.add('opacity-100','translate-y-0');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ t.classList.add('opacity-0','translate-y-2'); t.classList.remove('opacity-100','translate-y-0'); }, 2200);
+}
+
+/* ═══════════════ render: calendar ═══════════════ */
+function renderDowHeader(){
+  $('#dowHeader').innerHTML = DOW.map((d,i)=>
+    `<p class="text-center text-[10px] font-extrabold uppercase tracking-widest ${i>=5?'text-amber-500':'text-slate-400'}">${d}</p>`).join('');
+}
+
+function renderWeekStrip(){
+  const ws = mondayOf(selected);
+  $('#weekStrip').innerHTML = Array.from({length:7},(_,i)=>{
+    const d = addDays(ws,i), k = keyOf(d), sel = k===keyOf(selected);
+    const wknd = i>=5;
+    const dots = dotsFor(k).slice(0,3);
+    return `<button data-date="${k}" class="flex-1 min-w-[44px] flex flex-col items-center gap-1 py-2 rounded-2xl transition active:scale-95
+      ${sel?'bg-gradient-to-b from-sky-50 to-white shadow-md shadow-sky-200/70 border border-sky-200 -translate-y-0.5':''}">
+      <span class="text-[10px] font-extrabold uppercase ${wknd?'text-amber-500':sel?'text-sky-500':'text-slate-400'}">${DOW[i][0]}</span>
+      <span class="w-8 h-8 flex items-center justify-center rounded-full text-[13px] font-extrabold
+        ${sel?'bg-gradient-to-br from-sky-400 to-blue-500 text-white shadow-md shadow-sky-300/70':'text-slate-700'}">${d.getDate()}</span>
+      <span class="flex gap-0.5 h-1">${dots.map(ev=>`<span class="w-1 h-1 rounded-full ${CATS[ev.cat].dot}"></span>`).join('')}</span>
+    </button>`;
+  }).join('');
+}
+
+function renderGrid(){
+  const first = new Date(viewY, viewM, 1, 12);
+  const dim = new Date(viewY, viewM+1, 0).getDate();
+  const offset = (first.getDay()+6)%7;
+  const nWeeks = Math.ceil((offset+dim)/7);
+  const gridStart = mondayOf(first);
+  const evs = viewEvents(viewY, viewM);
+  const todayK = keyOf(TODAY), selK = keyOf(selected);
+  let html = '';
+
+  for (let w=0; w<nWeeks; w++){
+    const ws = addDays(gridStart, w*7), we = addDays(ws,6);
+    let cells = '';
+    for (let i=0;i<7;i++){
+      const d = addDays(ws,i), k = keyOf(d), inMonth = d.getMonth()===viewM;
+      const sel = k===selK, today = k===todayK, wknd = i>=5;
+      const dots = inMonth ? dotsFor(k).slice(0,3) : [];
+      const numCls = sel
+        ? 'bg-gradient-to-br from-sky-400 to-blue-500 text-white shadow-md shadow-sky-300/70'
+        : today ? 'text-sky-600 ring-2 ring-sky-300 bg-sky-50'
+        : inMonth ? (wknd?'text-slate-600':'text-slate-700') : 'text-slate-300';
+      cells += `<div data-date="${k}" class="flex flex-col items-center pt-1 cursor-pointer rounded-xl hover:bg-sky-50/70 transition ${wknd?'bg-amber-50/40':''}">
+        <span class="w-7 h-7 flex items-center justify-center rounded-full text-[13px] font-bold ${numCls}">${d.getDate()}</span>
+        <span class="flex gap-0.5 h-[5px] mt-[3px]">${dots.map(ev=>`<span class="w-1.5 h-1.5 rounded-full ${CATS[ev.cat].dot}"></span>`).join('')}</span>
+      </div>`;
+    }
+    const segs = [];
+    for (const ev of evs){
+      if (ev.start > keyOf(we) || ev.end < keyOf(ws)) continue;
+      const s = ev.start > keyOf(ws) ? parseKey(ev.start) : ws;
+      const e = ev.end   < keyOf(we) ? parseKey(ev.end)   : we;
+      segs.push({ ev, s, e, col: daysBetween(ws,s), span: daysBetween(s,e)+1, startsHere: ev.start===keyOf(s), endsHere: ev.end===keyOf(e) });
+    }
+    segs.sort((a,b)=> a.s - b.s);
+    const laneEnds = [];
+    for (const sg of segs){
+      let li = laneEnds.findIndex(t => t < sg.s.getTime());
+      if (li === -1){ li = laneEnds.length; laneEnds.push(0); }
+      laneEnds[li] = sg.e.getTime(); sg.lane = li;
+    }
+    const reserved = Math.max(1, laneEnds.length);
+    const bars = segs.map(sg=>{
+      const c = CATS[sg.ev.cat];
+      const rL = sg.startsHere ? 'rounded-l-full pl-2.5' : 'rounded-l-[4px] pl-1.5 opacity-95';
+      const rR = sg.endsHere   ? 'rounded-r-full pr-2.5' : 'rounded-r-[4px] pr-1.5 opacity-95';
+      const label = sg.startsHere ? `${sg.ev.title}${isMulti(sg.ev)?' · '+fmtRange(sg.ev):''}` : '';
+      return `<button data-bar="${sg.ev.id}" style="left:calc(${(sg.col/7*100).toFixed(3)}% + 3px);width:calc(${(sg.span/7*100).toFixed(3)}% - 6px);top:${sg.lane*22+2}px;height:18px"
+        class="pointer-events-auto absolute ${c.bar} ${rL} ${rR} text-white text-[10px] font-extrabold flex items-center overflow-hidden whitespace-nowrap shadow-sm shadow-sky-900/20 active:opacity-80 transition">${label}</button>`;
+    }).join('');
+
+    html += `<div class="relative" style="height:${46 + reserved*22 + 6}px">
+      <div class="grid grid-cols-7 h-[46px]">${cells}</div>
+      <div class="absolute inset-x-0 top-[46px] bottom-0 pointer-events-none">${bars}</div>
+    </div>`;
+  }
+  $('#gridWeeks').innerHTML = html;
+}
+
+function renderAgenda(){
+  const k = keyOf(selected);
+  const items = covering(k).sort((a,b)=> a.start<b.start?-1:1);
+  const dayNotes = notes.filter(n=>noteMatches(n, selected));
+  const wd = selected.toLocaleDateString('en-US',{weekday:'long'});
+  $('#agendaTitle').textContent = `${wd}, ${MONTHS[selected.getMonth()]} ${selected.getDate()}`;
+  const total = items.length + dayNotes.length;
+  $('#agendaCount').textContent = total ? `${total} ${total===1?'item':'items'}` : 'clear';
+
+  let html = items.map(ev=>{
+    const c = CATS[ev.cat];
+    return `<button data-agenda="${ev.id}" class="w-full flex items-center gap-3 bg-sky-50/70 hover:bg-sky-50 border border-sky-100 rounded-2xl px-3 py-2.5 text-left active:scale-[.98] transition">
+      <span class="w-9 h-9 rounded-xl ${c.chip} flex items-center justify-center text-base">${c.emoji}</span>
+      <span class="flex-1 min-w-0">
+        <span class="block text-[13px] font-extrabold text-slate-800 truncate">${ev.title}</span>
+        <span class="block text-[11px] font-semibold text-slate-400">${isMulti(ev)?fmtRange(ev)+' · '+spanDays(ev)+' days':'All day'}${ev.priority==='high'?' · <span class="text-amber-500">High priority</span>':''}</span>
+      </span>
+      <span class="w-1.5 h-8 rounded-full ${c.bar}"></span>
+    </button>`;
+  }).join('');
+
+  if (dayNotes.length){
+    html += `<div class="flex items-center gap-2 pt-1">
+      <span class="text-sky-400">${REPEAT_SVG}</span>
+      <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Repeating</p>
+      <div class="flex-1 h-px bg-sky-100"></div></div>`;
+    html += dayNotes.map(n=>{
+      const done = n.doneOn.includes(k);
+      return `<div class="w-full flex items-center gap-3 bg-gradient-to-r from-sky-50/70 to-white border border-dashed border-sky-200 rounded-2xl px-3 py-2.5">
+        <button data-notetoggle="${n.id}" aria-label="Toggle done" class="w-6 h-6 shrink-0 rounded-full border-2 flex items-center justify-center transition active:scale-90
+          ${done?'bg-emerald-400 border-emerald-400 text-white':'border-sky-200 text-transparent hover:border-sky-400'}">${CHECK_SVG}</button>
+        <span class="w-8 h-8 rounded-lg bg-white border border-sky-100 flex items-center justify-center text-sm shadow-sm">${n.emoji}</span>
+        <span class="flex-1 min-w-0">
+          <span class="block text-[13px] font-extrabold text-slate-700 truncate ${done?'line-through text-slate-300':''}">${n.title}</span>
+          <span class="block text-[10px] font-bold text-sky-500">↻ ${repeatLabel(n)}${n.time?' · ⏰ '+n.time:''}</span>
+        </span>
+      </div>`;
+    }).join('');
+  }
+
+  $('#agendaList').innerHTML = html || `<p class="text-sm font-semibold text-slate-400 py-2 text-center">No tasks — clear skies ☁️</p>`;
+}
+
+/* ═══════════════ render: daily notes ═══════════════ */
+function renderNoteForm(){
+  $('#fnEmojis').innerHTML = NOTE_EMOJIS.map(e=>
+    `<button data-femoji="${e}" class="w-8 h-8 rounded-xl flex items-center justify-center text-base transition active:scale-90 ${fNote.emoji===e?'bg-white ring-2 ring-sky-400 shadow-sm':'bg-white/60 hover:bg-white'}">${e}</button>`).join('');
+  const reps=[['daily','Daily'],['weekdays','Wk-days'],['weekends','Wk-ends'],['custom','Custom']];
+  $('#fnRepeats').innerHTML = reps.map(([id,l])=>
+    `<button data-frepeat="${id}" class="py-2 rounded-xl text-[11px] font-extrabold transition active:scale-95 ${fNote.repeat===id?'bg-gradient-to-br from-sky-400 to-blue-500 text-white shadow-md shadow-sky-300/50':'bg-white/70 text-slate-500'}">${l}</button>`).join('');
+  $('#fnDays').classList.toggle('hidden', fNote.repeat!=='custom');
+  $('#fnDays').innerHTML = DOW.map((d,i)=>
+    `<button data-fday="${i}" class="py-1.5 rounded-lg text-[10px] font-extrabold transition active:scale-90 ${fNote.days.includes(i)?'bg-sky-400 text-white shadow-sm':'bg-white/70 text-slate-400'}">${d[0]}</button>`).join('');
+}
+
+function renderNotes(){
+  $('#noteDateHint').textContent = `${MONTHS[selected.getMonth()]} ${selected.getDate()}`;
+  const k = keyOf(selected);
+  if (!notes.length){
+    $('#notesList').innerHTML = `<p class="text-center text-sm font-semibold text-slate-400 py-3">No routines yet — add your first ↻</p>`;
+    return;
+  }
+  $('#notesList').innerHTML = notes.map(n=>{
+    const m = noteMatches(n, selected);
+    const done = n.doneOn.includes(k);
+    return `<div class="flex items-center gap-2.5 p-2.5 rounded-2xl border transition ${m?'bg-gradient-to-r from-sky-50/90 to-white border-sky-100 shadow-sm shadow-sky-100/40':'bg-slate-50/60 border-slate-100'}">
+      <button data-notedone="${n.id}" aria-label="Toggle done" class="w-6 h-6 shrink-0 rounded-full border-2 flex items-center justify-center transition active:scale-90
+        ${done?'bg-emerald-400 border-emerald-400 text-white':m?'border-sky-200 text-transparent hover:border-sky-400':'border-slate-200 text-transparent'}">${CHECK_SVG}</button>
+      <span class="w-9 h-9 rounded-xl bg-white border border-sky-100 shadow-sm flex items-center justify-center text-base shrink-0 ${m?'':'grayscale opacity-60'}">${n.emoji}</span>
+      <div class="flex-1 min-w-0">
+        <p class="text-[13px] font-extrabold text-slate-800 truncate ${done?'line-through text-slate-300':''}">${n.title}</p>
+        <p class="text-[10px] font-bold text-slate-400 flex items-center gap-1.5 flex-wrap mt-0.5">
+          <span class="inline-flex items-center gap-1 bg-sky-100 text-sky-600 px-1.5 py-0.5 rounded-full">${REPEAT_SVG} ${repeatLabel(n)}</span>
+          ${n.time?`<span>⏰ ${n.time}</span>`:''}
+          ${m?'':'<span class="text-slate-300">· not on this day</span>'}
+        </p>
+      </div>
+      <button data-notedel="${n.id}" aria-label="Delete note" class="w-7 h-7 rounded-full flex items-center justify-center text-slate-300 hover:text-rose-400 hover:bg-rose-50 transition active:scale-90 shrink-0">${TRASH_SVG}</button>
+    </div>`;
+  }).join('');
+}
+
+/* ═══════════════ render: activity ═══════════════ */
+function renderActivity(){
+  const all = viewEvents(viewY, viewM);
+  const list = all.filter(ev => filter==='all' || ev.cat===filter)
+                  .sort((a,b)=> a.start===b.start ? (a.end<b.end?-1:1) : (a.start<b.start?-1:1));
+  $('#countLabel').textContent = `${list.length} task${list.length===1?'':'s'} · ${MONTHS[viewM]}`;
+  const f = FILTERS.find(x=>x.id===filter);
+  $('#filterLabel').textContent = f.label;
+  $('#filterDot').className = `w-2 h-2 rounded-full ${f.dot}`;
+
+  if (!list.length){
+    $('#actList').innerHTML = `<div class="text-center py-12 fade-in">
+      <p class="text-4xl mb-2">☁️</p>
+      <p class="text-sm font-extrabold text-slate-600">Nothing here yet</p>
+      <p class="text-xs font-semibold text-slate-400 mt-1">Try another filter or add a task with ＋</p></div>`;
+    return;
+  }
+  const groups = new Map();
+  for (const ev of list){ if (!groups.has(ev.start)) groups.set(ev.start, []); groups.get(ev.start).push(ev); }
+  let html = '';
+  for (const [k, evs] of groups){
+    const d = parseKey(k);
+    const wd = d.toLocaleDateString('en-US',{weekday:'short'});
+    html += `<div class="flex items-center gap-2 mt-4 mb-2">
+      <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+      <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">${wd} · ${MONTHS[d.getMonth()]} ${d.getDate()}</p>
+      <span class="flex-1 h-px bg-sky-100"></span></div>`;
+    html += evs.map(ev=>{
+      const c = CATS[ev.cat];
+      return `<div class="bg-white rounded-2xl border border-sky-100/80 shadow-sm shadow-sky-100/60 p-3 flex gap-3 items-center mb-2 fade-in ${ev.done?'opacity-60':''}">
+        <button data-toggle="${ev.id}" aria-label="Toggle done" class="w-6 h-6 shrink-0 rounded-full border-2 flex items-center justify-center transition active:scale-90
+          ${ev.done?'bg-emerald-400 border-emerald-400 text-white':'border-slate-200 text-transparent hover:border-sky-300'}">${CHECK_SVG}</button>
+        <div class="flex-1 min-w-0">
+          <p class="text-[14px] font-extrabold text-slate-800 truncate ${ev.done?'line-through text-slate-300':''}">${ev.title}</p>
+          <div class="flex items-center gap-2 mt-1 flex-wrap">
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${c.chip}">${c.emoji} ${c.label}</span>
+            <span class="text-[11px] font-bold text-slate-400">${isMulti(ev)?fmtRange(ev)+' · '+spanDays(ev)+'d':'All day'}</span>
+            ${ev.priority==='high'?'<span class="text-[10px] font-extrabold text-amber-500">⚑ High</span>':''}
+          </div>
+        </div>
+        <span class="w-1 h-9 rounded-full ${c.bar}"></span>
+      </div>`;
+    }).join('');
+  }
+  $('#actList').innerHTML = html;
+}
+
+/* ═══════════════ render: popovers ═══════════════ */
+function renderMonthPop(){
+  $('#popYear').textContent = popYear;
+  $('#popMonths').innerHTML = MONTHS.map((m,i)=>{
+    const cur = (popYear===viewY && i===viewM);
+    return `<button data-setmonth="${i}" class="py-2 rounded-xl text-xs font-extrabold transition active:scale-90
+      ${cur?'bg-gradient-to-br from-sky-400 to-blue-500 text-white shadow-md shadow-sky-300/60':'text-slate-600 bg-sky-50/70 hover:bg-sky-100'}">${m}</button>`;
+  }).join('');
+}
+function renderFilterPop(){
+  $('#filterPop').innerHTML = FILTERS.map(f=>`
+    <button data-setfilter="${f.id}" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-bold transition active:scale-[.97]
+      ${filter===f.id?'bg-sky-50 text-sky-600':'text-slate-600 hover:bg-slate-50'}">
+      <span class="w-2.5 h-2.5 rounded-full ${f.dot}"></span>${f.label}
+      ${filter===f.id?`<svg class="ml-auto" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`:''}
+    </button>`).join('');
+}
+
+/* ═══════════════ view / chrome ═══════════════ */
+function setView(v){
+  view = v;
+  $('#panelCalendar').classList.toggle('hidden', v!=='calendar');
+  $('#panelActivity').classList.toggle('hidden', v!=='activity');
+  const p = $('#panelCalendar'), a = $('#panelActivity');
+  const target = v==='calendar'?p:a;
+  target.classList.remove('fade-in'); void target.offsetWidth; target.classList.add('fade-in');
+  $('#segInd').style.transform = v==='calendar' ? 'translateX(0)' : 'translateX(100%)';
+  document.querySelectorAll('[data-viewbtn]').forEach(b=>{
+    const on = b.dataset.viewbtn===v;
+    b.classList.toggle('text-white', on); b.classList.toggle('text-slate-500', !on);
+  });
+  const nc = $('#navCal'), na = $('#navAct');
+  nc.className = `w-11 h-11 rounded-full flex items-center justify-center transition active:scale-90 ${v==='calendar'?'text-sky-600 bg-sky-50':'text-slate-400'}`;
+  na.className = `w-11 h-11 rounded-full flex items-center justify-center transition active:scale-90 ${v==='activity'?'text-sky-600 bg-sky-50':'text-slate-400'}`;
+}
+function renderAll(){
+  $('#monthLabel').textContent = `${MONTHS[viewM]}, ${viewY}`;
+  renderWeekStrip(); renderGrid(); renderAgenda(); renderNotes(); renderActivity();
+}
+function selectDate(k){
+  const d = parseKey(k); selected = d;
+  if (d.getMonth()!==viewM || d.getFullYear()!==viewY){ viewM=d.getMonth(); viewY=d.getFullYear(); popYear=viewY; }
+  renderAll();
+}
+function changeMonth(delta){
+  viewM += delta;
+  if (viewM<0){ viewM=11; viewY--; } if (viewM>11){ viewM=0; viewY++; }
+  selected = new Date(viewY, viewM, clampDay(viewY, viewM, selected.getDate()), 12);
+  popYear = viewY; renderAll();
+}
+function closePops(except){
+  ['monthPop','filterPop'].forEach(id=>{ if (id!==except) $('#'+id).classList.add('hidden'); });
+  $('#monthChev').style.transform = $('#monthPop').classList.contains('hidden') ? '' : 'rotate(180deg)';
+}
+
+/* ═══════════════ add-task sheet ═══════════════ */
+function renderFormChips(){
+  $('#fCats').innerHTML = Object.entries(CATS).map(([id,c])=>`
+    <button data-addcat="${id}" class="flex flex-col items-center gap-1 py-2.5 rounded-2xl border text-[11px] font-extrabold transition active:scale-95
+      ${addCat===id?`bg-gradient-to-b from-white to-sky-50 border-transparent ring-2 ${c.ring} text-slate-800 shadow-sm`:'border-sky-100 text-slate-500 bg-sky-50/50'}">
+      <span class="text-base">${c.emoji}</span>${c.label}</button>`).join('');
+  const prios = [['low','Low','🍃'],['normal','Normal','☁️'],['high','High','⚡']];
+  $('#fPrio').innerHTML = prios.map(([id,l,e])=>`
+    <button data-addprio="${id}" class="py-2.5 rounded-2xl border text-xs font-extrabold transition active:scale-95
+      ${addPrio===id?'bg-gradient-to-b from-white to-sky-50 border-transparent ring-2 ring-sky-400 text-slate-800 shadow-sm':'border-sky-100 text-slate-500 bg-sky-50/50'}">${e} ${l}</button>`).join('');
+}
+function openSheet(){
+  $('#fTitle').value=''; $('#fStart').value = keyOf(selected); $('#fEnd').value = keyOf(addDays(selected,1));
+  renderFormChips();
+  $('#sheetWrap').classList.remove('hidden');
+  document.body.style.overflow='hidden';
+}
+function closeSheet(){ $('#sheetWrap').classList.add('hidden'); document.body.style.overflow=''; }
+
+/* ═══════════════ events ═══════════════ */
+document.querySelectorAll('[data-viewbtn]').forEach(b=> b.addEventListener('click', ()=> setView(b.dataset.viewbtn)));
+$('#navCal').onclick = ()=> setView('calendar');
+$('#navAct').onclick = ()=> setView('activity');
+$('#navPlus').onclick = openSheet;
+$('#navBell').onclick = ()=> showToast('All clear — no notifications ☁️');
+$('#navUser').onclick = ()=> showToast('Hi Maya! 👋');
+$('#bellBtn').onclick = ()=> showToast('All clear — no notifications ☁️');
+$('#avatarBtn').onclick = ()=> showToast('Hi Maya! 👋');
+
+$('#prevMonth').onclick = ()=> changeMonth(-1);
+$('#nextMonth').onclick = ()=> changeMonth(1);
+$('#todayChip').onclick = ()=>{ viewY=TODAY.getFullYear(); viewM=TODAY.getMonth(); selected=new Date(TODAY); popYear=viewY; renderAll(); showToast('Jumped to today ✨'); };
+
+$('#monthBtn').onclick = ()=>{ popYear=viewY; renderMonthPop(); const open=$('#monthPop').classList.contains('hidden'); closePops(); if(open)$('#monthPop').classList.remove('hidden'); $('#monthChev').style.transform = open?'rotate(180deg)':''; };
+$('#filterBtn').onclick = ()=>{ renderFilterPop(); const open=$('#filterPop').classList.contains('hidden'); closePops(); if(open)$('#filterPop').classList.remove('hidden'); };
+
+document.addEventListener('click', e=>{ if(!e.target.closest('.pop-group')) closePops(); });
+
+$('#monthPop').addEventListener('click', e=>{
+  const yd = e.target.closest('[data-ydelta]'); if (yd){ popYear += +yd.dataset.ydelta; renderMonthPop(); return; }
+  const sm = e.target.closest('[data-setmonth]'); if (sm){ viewM=+sm.dataset.setmonth; viewY=popYear; selected=new Date(viewY,viewM,clampDay(viewY,viewM,selected.getDate()),12); closePops(); renderAll(); return; }
+  if (e.target.closest('[data-jumptoday]')){ viewY=TODAY.getFullYear(); viewM=TODAY.getMonth(); selected=new Date(TODAY); popYear=viewY; closePops(); renderAll(); showToast('Jumped to today ✨'); }
+});
+$('#filterPop').addEventListener('click', e=>{
+  const b = e.target.closest('[data-setfilter]'); if(!b) return;
+  filter = b.dataset.setfilter; closePops(); renderActivity();
+});
+
+$('#weekStrip').addEventListener('click', e=>{ const b=e.target.closest('[data-date]'); if(b) selectDate(b.dataset.date); });
+$('#gridWeeks').addEventListener('click', e=>{
+  const bar = e.target.closest('[data-bar]');
+  if (bar){ const ev=findEvent(bar.dataset.bar); if(ev) showToast(`${ev.title} · ${fmtRange(ev)}${isMulti(ev)?' · '+spanDays(ev)+' days':''}`); return; }
+  const cell = e.target.closest('[data-date]'); if (cell) selectDate(cell.dataset.date);
+});
+$('#agendaList').addEventListener('click', e=>{
+  const nt = e.target.closest('[data-notetoggle]'); if (nt){ toggleNoteDone(nt.dataset.notetoggle); return; }
+  const b = e.target.closest('[data-agenda]'); if(!b) return;
+  const ev = findEvent(b.dataset.agenda); if(ev) showToast(`${ev.title} · ${CATS[ev.cat].label}`);
+});
+$('#actList').addEventListener('click', e=>{
+  const b = e.target.closest('[data-toggle]'); if(!b) return;
+  const ev = findEvent(b.dataset.toggle); if (ev){ ev.done = !ev.done; renderActivity(); renderAgenda(); showToast(ev.done?'Nice — task done ✓':'Back on the list'); }
+});
+
+/* daily notes wiring */
+$('#noteNewBtn').onclick = ()=>{
+  const form = $('#noteForm');
+  if (!form.classList.contains('hidden')){ form.classList.add('hidden'); return; }
+  fNote = { emoji:'☀️', repeat:'daily', days:[0], time:'' };
+  $('#fnTitle').value=''; $('#fnTime').value='';
+  renderNoteForm(); form.classList.remove('hidden');
+  setTimeout(()=> $('#fnTitle').focus(), 120);
+};
+$('#fnCancel').onclick = ()=> $('#noteForm').classList.add('hidden');
+$('#fnEmojis').addEventListener('click', e=>{ const b=e.target.closest('[data-femoji]'); if(b){ fNote.emoji=b.dataset.femoji; renderNoteForm(); }});
+$('#fnRepeats').addEventListener('click', e=>{ const b=e.target.closest('[data-frepeat]'); if(b){ fNote.repeat=b.dataset.frepeat; renderNoteForm(); }});
+$('#fnDays').addEventListener('click', e=>{
+  const b=e.target.closest('[data-fday]'); if(!b) return;
+  const i=+b.dataset.fday;
+  const idx=fNote.days.indexOf(i);
+  if (idx>=0) fNote.days.splice(idx,1); else fNote.days.push(i);
+  renderNoteForm();
+});
+$('#fnSave').onclick = ()=>{
+  const title = $('#fnTitle').value.trim();
+  if (!title){ showToast('Give your note a name ✏️'); $('#fnTitle').focus(); return; }
+  if (fNote.repeat==='custom' && !fNote.days.length){ showToast('Pick at least one day ↻'); return; }
+  notes.push(N(title, fNote.emoji, fNote.repeat, [...fNote.days], $('#fnTime').value || null));
+  $('#noteForm').classList.add('hidden');
+  renderNotes(); renderAgenda();
+  showToast('↻ Repeating note added');
+};
+$('#notesList').addEventListener('click', e=>{
+  const dn = e.target.closest('[data-notedone]'); if (dn){ toggleNoteDone(dn.dataset.notedone); return; }
+  const del = e.target.closest('[data-notedel]');
+  if (del){ notes = notes.filter(n=>n.id!==del.dataset.notedel); renderNotes(); renderAgenda(); showToast('Note removed 🗑'); }
+});
+
+/* sheet wiring */
+$('#sheetClose').onclick = closeSheet;
+$('#sheetBackdrop').onclick = closeSheet;
+$('#fCats').addEventListener('click', e=>{ const b=e.target.closest('[data-addcat]'); if(b){ addCat=b.dataset.addcat; renderFormChips(); }});
+$('#fPrio').addEventListener('click', e=>{ const b=e.target.closest('[data-addprio]'); if(b){ addPrio=b.dataset.addprio; renderFormChips(); }});
+$('#fMulti').onclick = ()=>{
+  multiOn = !multiOn;
+  $('#fMulti').setAttribute('aria-checked', multiOn);
+  $('#fMulti').classList.toggle('bg-sky-400', multiOn); $('#fMulti').classList.toggle('bg-slate-200', !multiOn);
+  $('#fMultiKnob').style.transform = multiOn ? 'translateX(20px)' : '';
+  $('#fEndWrap').classList.toggle('hidden', !multiOn);
+};
+$('#fSave').onclick = ()=>{
+  const title = $('#fTitle').value.trim();
+  if (!title){ showToast('Give your task a name ✏️'); $('#fTitle').focus(); return; }
+  let s = $('#fStart').value || keyOf(selected);
+  let en = multiOn ? ($('#fEnd').value || s) : s;
+  if (en < s) [s,en] = [en,s];
+  userEvents.push({ id:'u'+Date.now(), title, cat:addCat, start:s, end:en, priority:addPrio, done:false });
+  const d = parseKey(s); viewY=d.getFullYear(); viewM=d.getMonth(); selected=d; popYear=viewY;
+  closeSheet(); renderAll();
+  showToast(`✓ Added “${title}”`);
+};
+
+/* ═══════════════ init ═══════════════ */
+renderDowHeader();
+setView('calendar');
+renderAll();
+setTimeout(()=> showToast('Welcome ☁️ Tap any day or span bar to explore'), 700);
+</script>
+</body>
+</html>
