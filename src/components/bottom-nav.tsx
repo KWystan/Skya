@@ -3,19 +3,37 @@
  * screens; the raised ＋ opens the add-task sheet; Alerts is a prototype
  * placeholder that surfaces a toast.
  */
-import { Pressable, View } from 'react-native';
-import { usePathname, useRouter } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
+import { usePathname, useRootNavigationState, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
 import { Gradient } from './gradient';
 import { Icon, type IconName } from './icon';
 
+/**
+ * Root-layout chrome. Rendered as a sibling of the `<Stack>`, i.e. inside the
+ * NavigationContainer but before the first navigation state is ready — on a
+ * cold start / Fast Refresh the context can be briefly missing, which would
+ * make the navigation hooks in the inner component throw
+ * ("Couldn't find a navigation context. Have you wrapped your app with
+ * 'NavigationContainer'?"). Wait for `useRootNavigationState()` to populate
+ * (the standard expo-router gate for navigation-aware chrome) so the hooks
+ * only ever run once the navigator is mounted.
+ */
 export function BottomNav() {
-  const { showToast, openSheet } = useAppState();
+  const rootNavigationState = useRootNavigationState();
+  if (!rootNavigationState?.key) return null;
+  return <BottomNavContent />;
+}
+
+function BottomNavContent() {
+  const { showToast, openSheet, selectedK, openPlanner } = useAppState();
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
+
+  if (pathname === '/start-day') return null;
 
   return (
     <View
@@ -23,7 +41,7 @@ export function BottomNav() {
       className="absolute left-0 right-0 items-center z-40"
       style={{ bottom: 12 + insets.bottom }}
     >
-      <View className="w-[92%] max-w-[400px] bg-white/95 rounded-[30px] shadow-xl border border-white h-[62px] flex-row items-center justify-around px-2">
+      <View className="w-[92%] max-w-[400px] bg-white/95 rounded-[30px] shadow-xl border border-white h-[72px] flex-row items-center justify-around px-3">
         <NavSlot
           active={pathname === '/'}
           onPress={() => router.push('/')}
@@ -38,9 +56,12 @@ export function BottomNav() {
         />
 
         <Pressable
-          onPress={openSheet}
+          onPress={() => {
+            openPlanner(selectedK);
+            router.push('/start-day');
+          }}
           accessibilityRole="button"
-          accessibilityLabel="Add task"
+          accessibilityLabel="Start your day"
           className="w-[58px] h-[58px] -mt-8 rounded-full active:scale-90"
           style={{
             shadowColor: C.brand500,
@@ -92,9 +113,10 @@ function NavSlot({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: active }}
-      className={`w-11 h-11 rounded-full items-center justify-center active:scale-90 ${active ? 'bg-brand-200' : ''}`}
+      className="flex-1 items-center justify-center gap-0.5 py-1 active:scale-90"
     >
-      <Icon name={name} size={20} color={active ? C.brand900 : C.slate400} />
+      <Icon name={name} size={22} color={active ? C.brand500 : C.slate400} filled />
+      <Text className={`text-[10px] font-bold ${active ? 'text-brand-500' : 'text-slate-400'}`}>{label}</Text>
     </Pressable>
   );
 }
