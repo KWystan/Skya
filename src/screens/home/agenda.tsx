@@ -1,7 +1,7 @@
 /**
  * Agenda for the selected day: tasks that cover it, then a "Repeating" divider
  * followed by any routines that fire that day. Borderless card with minimal
- * rows — icon tile, title, category bar; tapping a task surfaces a toast.
+ * rows — icon tile, title, category bar; tapping a task opens the edit sheet.
  */
 import { Pressable, Text, View } from 'react-native';
 import { useMemo } from 'react';
@@ -14,7 +14,7 @@ import { Checkbox } from '@/components/checkbox';
 import { Icon } from '@/components/icon';
 
 export function Agenda() {
-  const { selected, selectedK, covering, notes, toggleNoteDone, showToast, catStyle, dayNameFor } = useAppState();
+  const { selected, selectedK, covering, notes, toggleNoteDone, openEditTask, catStyle, dayNameFor } = useAppState();
 
   const items = useMemo(
     () => covering(selectedK).sort((a, b) => (a.start < b.start ? -1 : 1)),
@@ -47,7 +47,7 @@ export function Agenda() {
           return (
             <Pressable
               key={ev.id}
-              onPress={() => showToast(`${ev.title} · ${c.label}`)}
+              onPress={() => openEditTask(ev)}
               accessibilityRole="button"
               className="flex-row items-center gap-3 bg-brand-50/70 rounded-2xl px-3 py-2.5 active:scale-[.98]"
             >

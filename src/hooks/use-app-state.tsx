@@ -585,7 +585,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   );
 
   const openSheet = useCallback(() => setSheet({ open: true, task: null }), []);
-  const openEditTask = useCallback((t: Task) => setSheet({ open: true, task: t }), []);
+  const openEditTask = useCallback(
+    (t: Task) => {
+      // Recurring tasks render as per-occurrence copies with a `#<date>` suffix
+      // (and a single-day start/end) in month views. Always edit the canonical
+      // base task so its schedule isn't collapsed to one day on save.
+      const base = tasks.find((x) => x.id === t.id.split('#')[0]);
+      setSheet({ open: true, task: base ?? t });
+    },
+    [tasks],
+  );
   const closeSheet = useCallback(() => setSheet({ open: false, task: null }), []);
 
   const updateProfile = useCallback((patch: Partial<ProfileSettings>) => {

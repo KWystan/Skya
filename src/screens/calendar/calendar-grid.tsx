@@ -8,7 +8,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useMemo, useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { addDays, daysBetween, daysInMonth, DOW, keyOf, mondayOf, parseKey } from '@/utils/date';
-import { fmtRange, isMulti, spanDays, type Task } from '@/utils/events';
+import { fmtRange, isMulti, type Task } from '@/utils/events';
 
 interface Seg {
   ev: Task;
@@ -26,7 +26,7 @@ const BAR_H = 18;
 const BAR_GAP = 4;
 
 export function CalendarGrid() {
-  const { viewY, viewM, selectedK, todayK, monthEvents, dotsFor, selectDate, showToast, catStyle } = useAppState();
+  const { viewY, viewM, selectedK, todayK, monthEvents, dotsFor, selectDate, openEditTask, catStyle } = useAppState();
   const [width, setWidth] = useState(0);
 
   const weeks = useMemo(() => {
@@ -147,9 +147,7 @@ export function CalendarGrid() {
                 return (
                   <Pressable
                     key={sg.ev.id}
-                    onPress={() =>
-                      showToast(`${sg.ev.title} · ${fmtRange(sg.ev)}${isMulti(sg.ev) ? ` · ${spanDays(sg.ev)} days` : ''}`)
-                    }
+                    onPress={() => openEditTask(sg.ev)}
                     pointerEvents="auto"
                     className={`absolute flex-row items-center ${c.bar} ${rL} ${rR}`}
                     style={{

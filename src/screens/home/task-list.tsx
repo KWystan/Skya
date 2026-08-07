@@ -5,14 +5,12 @@
  * tasks are deduped to one row (their per-day occurrences share a base id) and
  * show their repeat schedule instead of "All day".
  */
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useMemo } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { MONTHS, parseKey, shortWeekday } from '@/utils/date';
-import { fmtRange, isMulti, repeatLabelRule, spanDays } from '@/utils/events';
-import { C } from '@/utils/colors';
+import { isMulti, repeatLabelRule, spanDays } from '@/utils/events';
 import { Checkbox } from '@/components/checkbox';
-import { Icon } from '@/components/icon';
 
 /** Base id for an event — strips the `#<date-key>` suffix of recurring copies. */
 const baseId = (id: string): string => id.split('#')[0];
@@ -24,7 +22,7 @@ export function TaskList({
   filter: string;
   onToggle(id: string): void;
 }) {
-  const { monthEvents, catStyle } = useAppState();
+  const { monthEvents, catStyle, openEditTask } = useAppState();
 
   const groups = useMemo(() => {
     const list = monthEvents
@@ -82,9 +80,11 @@ export function TaskList({
               const c = catStyle(ev.cat);
               const rec = ev.repeat && ev.repeat.freq !== 'none';
               return (
-                <View
+                <Pressable
                   key={ev.id}
-                  className={`bg-white rounded-2xl border border-brand-200/60 shadow-sm p-3 flex-row gap-3 items-center mb-2 ${
+                  onPress={() => openEditTask(ev)}
+                  accessibilityRole="button"
+                  className={`bg-white rounded-2xl shadow-sm p-3 flex-row gap-3 items-center mb-2 active:scale-[.98] ${
                     ev.done ? 'opacity-60' : ''
                   }`}
                 >
@@ -96,33 +96,14 @@ export function TaskList({
                     >
                       {ev.title}
                     </Text>
-                    <View className="flex-row items-center gap-2 mt-1 flex-wrap">
-                      <View className={`flex-row items-center gap-1 px-2 py-0.5 rounded-full ${c.chip}`}>
-                        <Icon name={c.icon} size={10} color={C.slate600} strokeWidth={2.4} />
-                        <Text className="text-[10px] font-extrabold">{c.label}</Text>
-                      </View>
-                      {rec ? (
-                        <View className="flex-row items-center gap-1">
-                          <Icon name="repeat" size={10} color={C.slate400} strokeWidth={2.6} />
-                          <Text className="text-[11px] font-bold text-slate-400" numberOfLines={1}>
-                            {repeatLabelRule(ev.repeat!)}
-                          </Text>
-                        </View>
-                      ) : (
-                        <Text className="text-[11px] font-bold text-slate-400">
-                          {isMulti(ev) ? `${fmtRange(ev)} · ${spanDays(ev)}d` : 'All day'}
-                        </Text>
-                      )}
-                      {ev.priority === 'high' && (
-                        <View className="flex-row items-center gap-0.5">
-                          <Icon name="alert-triangle" size={10} color={C.amber500} strokeWidth={2.4} />
-                          <Text className="text-[10px] font-extrabold text-amber-500">High</Text>
-                        </View>
-                      )}
-                    </View>
+                    {rec || isMulti(ev) ? (
+                      <Text className="text-[11px] font-bold text-slate-400 mt-0.5" numberOfLines={1}>
+                        {rec ? repeatLabelRule(ev.repeat!) : `${spanDays(ev)} days`}
+                      </Text>
+                    ) : null}
                   </View>
                   <View className={`w-1 h-9 rounded-full ${c.bar}`} />
-                </View>
+                </Pressable>
               );
             })}
           </View>
