@@ -4,6 +4,7 @@
     "security-guidance@claude-plugins-official": true,
     "firebase@claude-plugins-official": true,
     "claude-md-management@claude-plugins-official": true,
-    "mobile-ux-optimizer@awesome-claude-code-plugins": true
+    "mobile-ux-optimizer@awesome-claude-code-plugins": true,
+    "ponytail@ponytail": true
   }
 }

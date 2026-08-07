@@ -10,7 +10,7 @@ import { CalendarGrid } from './calendar-grid';
 
 export function CalendarScreen() {
   return (
-    <View className="flex-1">
+    <View className="flex-1 px-4">
       <MonthSelector />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="pb-[150px]">
         <View className="mt-3">

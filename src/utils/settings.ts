@@ -1,7 +1,7 @@
 /**
  * Profile & settings domain: account identity (name / avatar / status) and
- * notification preferences. All state lives in the AppState singleton and is
- * in-memory only — nothing persists across reloads (see use-app-state).
+ * notification preferences. All state lives in the AppState singleton and
+ * persists to the local SQLite DB via @/utils/db (see use-app-state).
  */
 
 /* ── Account identity ─────────────────────────────────────────────────────── */

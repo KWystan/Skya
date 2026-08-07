@@ -36,7 +36,7 @@ export function TemplatesStrip({
               onPress={() => onApply(t)}
               accessibilityRole="button"
               accessibilityLabel={`Apply ${t.title}`}
-              className="flex-row items-center gap-1.5 bg-white border border-brand-200/70 rounded-full pl-2.5 pr-3 py-1.5 active:scale-95 shadow-sm"
+              className="flex-row items-center gap-1.5 bg-white rounded-full pl-2.5 pr-3 py-1.5 active:scale-95 shadow-sm"
             >
               <EventIcon emoji={t.emoji} size={18} />
               <Text className="text-[12px] font-bold text-slate-700 max-w-[130px]" numberOfLines={1}>
@@ -50,7 +50,7 @@ export function TemplatesStrip({
           onPress={onNew}
           accessibilityRole="button"
           accessibilityLabel="New template"
-          className="w-8 h-8 rounded-full bg-white border border-brand-200 items-center justify-center active:scale-90 shadow-sm"
+          className="w-8 h-8 rounded-full bg-white items-center justify-center active:scale-90 shadow-sm"
         >
           <Icon name="plus" size={15} color={C.brand900} strokeWidth={2.6} />
         </Pressable>

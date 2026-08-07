@@ -1,45 +1,53 @@
 /**
  * Home dashboard empty state: shown when the user has no tasks at all. A tall
- * centered space below the week strip holding the static home-page illustration
- * (`assets/home-page-animated.svg`, SMIL animation stripped at generate time —
- * see `scripts/embed-home-animated.mjs`) wrapped in a gentle floating motion.
+ * centered space below the week strip that plays the animated hero
+ * illustration (`assets/home-page-animated.svg`).
+ *
+ * The SVG animates with SMIL (`<animate>`, `<animateTransform>`, `<set>`),
+ * which react-native-svg's SvgXml parser doesn't render, so the raw SVG is
+ * played in a transparent WebView instead. react-native-webview has no web
+ * implementation, so on web the empty state keeps its layout without the art.
  */
-import { useEffect } from 'react';
-import { View } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
-import { SvgXml } from 'react-native-svg';
-import { HOME_PAGE_XML } from '@/utils/home-page-animated.generated';
+import { Platform, View } from 'react-native';
+import { WebView } from 'react-native-webview';
+import { HOME_PAGE_SVG } from '@/utils/home-page-animated.generated';
+
+const ART_SIZE = 240;
+
+/** Minimal HTML shell so the SVG fills the WebView on a transparent canvas. */
+const ART_HTML = `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+      svg { width: 100%; height: 100%; display: block; }
+    </style>
+  </head>
+  <body>${HOME_PAGE_SVG}</body>
+</html>`;
 
 export function HomeEmptyState() {
-  const float = useSharedValue(0);
-
-  useEffect(() => {
-    float.value = withRepeat(
-      withTiming(-14, { duration: 2200, easing: Easing.inOut(Easing.sin) }),
-      -1,
-      true,
-    );
-  }, [float]);
-
-  const floatStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: float.value }],
-  }));
+  // WebView only exists on iOS/Android; keep the empty-state spacing on web.
+  if (Platform.OS === 'web') {
+    return <View className="items-center justify-center min-h-[360px] py-12" />;
+  }
 
   return (
-    <View
-      className="items-center justify-center min-h-[360px] py-12"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <Animated.View style={floatStyle}>
-        <SvgXml xml={HOME_PAGE_XML} width={240} height={240} />
-      </Animated.View>
+    <View className="items-center justify-center min-h-[360px] py-12">
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <WebView
+          source={{ html: ART_HTML }}
+          style={{ width: ART_SIZE, height: ART_SIZE, backgroundColor: 'transparent' }}
+          containerStyle={{ backgroundColor: 'transparent' }}
+          scrollEnabled={false}
+          bounces={false}
+          overScrollMode="never"
+          pointerEvents="none"
+          originWhitelist={['*']}
+        />
+      </View>
     </View>
   );
 }

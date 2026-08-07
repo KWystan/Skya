@@ -41,6 +41,12 @@ export default function RootLayout() {
  * status bar, so the top safe-area inset goes on this container as padding
  * while the background and clouds stay full-bleed behind it.
  *
+ * This container is intentionally full-width with NO horizontal padding — the
+ * warm background lives on the layout root View above and must reach the screen
+ * edges. Screens own their own `px-4` (in their root / scroll content), and the
+ * Stack's `contentStyle` is transparent so the navigation container can't paint
+ * its own white background over the canvas.
+ *
  * MUST be a child of <SafeAreaProvider>. RootLayout renders the provider, so
  * calling useSafeAreaInsets() in RootLayout's own body would be OUTSIDE the
  * provider (RNSC returns zero / throws "No safe area value available") —
@@ -49,9 +55,15 @@ export default function RootLayout() {
 function AppChrome() {
   const insets = useSafeAreaInsets();
   return (
-    <View className="relative flex-1 px-4" style={{ paddingTop: insets.top }}>
+    <View className="relative flex-1" style={{ paddingTop: insets.top }}>
       <View className="flex-1">
-        <Stack screenOptions={{ headerShown: false, animation: 'fade' }} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: 'fade',
+            contentStyle: { backgroundColor: 'transparent' },
+          }}
+        />
       </View>
       <BottomNav />
       <TaskSheet />

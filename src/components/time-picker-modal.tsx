@@ -1,10 +1,10 @@
 /**
  * Time picker dialog. Three ways to set the time that stay in sync:
- *  - a digital `HH:MM` TextInput for manual entry,
- *  - the analog clock face (drag hour / minute hands),
+ *  - separate hour / minute TextInputs for manual entry,
+ *  - the analog clock face (both hands draggable — grab the one to adjust),
  *  - quick-select suggestion chips.
- * A segmented Hour/Minute control picks which hand the dial edits; AM/PM lives
- * on the side, since the clock dial is 12-hour. Commits a 24h `"HH:MM"` string.
+ * AM/PM lives on the side, since the clock dial is 12-hour. Commits a 24h
+ * `"HH:MM"` string.
  */
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useEffect, useState } from 'react';
@@ -33,40 +33,53 @@ export function TimePickerModal({
   onCancel(): void;
   onConfirm(t: string): void;
 }) {
-  const [mode, setMode] = useState<'hour' | 'minute'>('hour');
   const [hour, setHour] = useState(9);
   const [minute, setMinute] = useState(0);
+  // Raw field text, kept separate from the canonical time so typing never
+  // fights a reformatted value (and no select-on-focus native call).
+  const [hourText, setHourText] = useState('09');
+  const [minuteText, setMinuteText] = useState('00');
 
   // Reset the picker each time it opens, anchored to `initial`.
   useEffect(() => {
     if (!visible) return;
     const [h, m] = (initial ?? '09:00').split(':').map(Number);
-    setMode('hour');
-    setHour(Number.isFinite(h) && h >= 0 && h <= 23 ? h : 9);
-    setMinute(Number.isFinite(m) && m >= 0 && m <= 59 ? m : 0);
+    const hh = Number.isFinite(h) && h >= 0 && h <= 23 ? h : 9;
+    const mm = Number.isFinite(m) && m >= 0 && m <= 59 ? m : 0;
+    setHour(hh);
+    setMinute(mm);
+    setHourText(pad(hh % 12 || 12));
+    setMinuteText(pad(mm));
   }, [visible, initial]);
 
+  /** Clock / suggestion changes update both the canonical time and the field text. */
   const setTime = ({ hour: h, minute: m }: ClockTime) => {
     setHour(h);
     setMinute(m);
+    setHourText(pad(h % 12 || 12));
+    setMinuteText(pad(m));
   };
 
-  /** Sync the analog clock from a manual 4-digit entry like `1345`. */
-  const onText = (t: string) => {
-    const raw = t.replace(/[^\d]/g, '').slice(0, 4);
-    if (raw.length < 2) return;
-    const h12 = Math.max(1, Math.min(12, Number(raw.slice(0, 2))));
-    const m = raw.length >= 4 ? Math.min(59, Number(raw.slice(2, 4))) : minute;
-    setHour((h12 % 12) + (hour >= 12 ? 12 : 0));
+  /** Parse + clamp the field text back into the canonical time (on blur / OK). */
+  const commitText = (): ClockTime => {
+    const hv = Number(hourText);
+    const h12 = Number.isFinite(hv) && hv >= 1 && hv <= 12 ? hv : 12;
+    const mv = Number(minuteText);
+    const m = Number.isFinite(mv) ? Math.min(59, Math.max(0, mv)) : 0;
+    const h = (h12 % 12) + (hour >= 12 ? 12 : 0);
+    setHour(h);
     setMinute(m);
+    setHourText(pad(h12));
+    setMinuteText(pad(m));
+    return { hour: h, minute: m };
   };
 
-  const h12 = hour % 12 || 12;
   const ampm = hour < 12 ? 'AM' : 'PM';
 
-  const toggleMeridian = () => {
-    if (ampm === 'AM') setHour(hour + 12);
-    else setHour(hour - 12);
+  /** Select the tapped meridian — each button sets its own, never toggles. */
+  const setMeridian = (m: 'AM' | 'PM') => {
+    if (m === ampm) return;
+    setHour(m === 'PM' ? hour + 12 : hour - 12);
   };
 
   return (
@@ -86,24 +99,37 @@ export function TimePickerModal({
 
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               {/* Digital readout + AM/PM */}
-              <View className="flex-row items-center justify-center gap-3">
-                <TextInput
-                  value={`${pad(h12)}:${pad(minute)}`}
-                  onChangeText={onText}
-                  keyboardType="number-pad"
-                  maxLength={5}
-                  selectTextOnFocus
-                  className="bg-brand-50 rounded-2xl px-4 py-2 text-[26px] font-extrabold text-slate-800 text-center"
-                />
-                <View className="gap-1.5">
+              <View className="flex-row items-center justify-center gap-4">
+                <View className="flex-row items-center bg-white rounded-2xl border border-brand-200/60 shadow-sm px-3 py-1.5">
+                  <TextInput
+                    value={hourText}
+                    onChangeText={(t) => setHourText(t.replace(/[^\d]/g, '').slice(0, 2))}
+                    keyboardType="number-pad"
+                    maxLength={2}
+                    accessibilityLabel="Hour"
+                    className="w-12 text-[30px] font-extrabold text-slate-800 text-center p-0"
+                  />
+                  <Text className="text-[30px] font-extrabold text-slate-300">:</Text>
+                  <TextInput
+                    value={minuteText}
+                    onChangeText={(t) => setMinuteText(t.replace(/[^\d]/g, '').slice(0, 2))}
+                    keyboardType="number-pad"
+                    maxLength={2}
+                    accessibilityLabel="Minute"
+                    className="w-12 text-[30px] font-extrabold text-slate-800 text-center p-0"
+                  />
+                </View>
+
+                {/* AM / PM */}
+                <View className="flex-row rounded-full bg-brand-50 p-1 gap-1">
                   {(['AM', 'PM'] as const).map((m) => (
                     <Pressable
                       key={m}
-                      onPress={toggleMeridian}
+                      onPress={() => setMeridian(m)}
                       accessibilityRole="button"
                       accessibilityState={{ selected: ampm === m }}
-                      className={`px-3.5 py-1.5 rounded-full ${
-                        ampm === m ? 'bg-brand-500' : 'bg-brand-50'
+                      className={`px-3.5 py-2 rounded-full ${
+                        ampm === m ? 'bg-brand-500' : ''
                       }`}
                     >
                       <Text className={`text-[12px] font-extrabold ${ampm === m ? 'text-white' : 'text-brand-900'}`}>
@@ -114,25 +140,11 @@ export function TimePickerModal({
                 </View>
               </View>
 
-              {/* Hour / Minute segment control */}
-              <View className="flex-row bg-brand-50 rounded-full p-1 mt-3 self-center">
-                {(['hour', 'minute'] as const).map((m) => (
-                  <Pressable
-                    key={m}
-                    onPress={() => setMode(m)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: mode === m }}
-                    className={`px-5 py-1.5 rounded-full ${mode === m ? 'bg-white shadow-sm' : ''}`}
-                  >
-                    <Text className={`text-[13px] font-extrabold ${mode === m ? 'text-brand-900' : 'text-slate-400'}`}>
-                      {m === 'hour' ? 'Hour' : 'Minute'}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-
               <View className="items-center my-2">
-                <AnalogClock value={{ hour, minute }} mode={mode} onChange={setTime} />
+                <AnalogClock value={{ hour, minute }} onChange={setTime} />
+                <Text className="text-[11px] font-medium text-slate-400 mt-1">
+                  Drag the hour or minute hand · or type a time
+                </Text>
               </View>
 
               {/* Quick suggestions */}
@@ -163,7 +175,10 @@ export function TimePickerModal({
                   <Text className="text-[13px] font-bold text-slate-400">Cancel</Text>
                 </Pressable>
                 <Pressable
-                  onPress={() => onConfirm(`${pad(hour)}:${pad(minute)}`)}
+                  onPress={() => {
+                    const { hour: h, minute: m } = commitText();
+                    onConfirm(`${pad(h)}:${pad(m)}`);
+                  }}
                   accessibilityRole="button"
                   className="bg-brand-500 px-5 py-2 rounded-full shadow-sm active:opacity-80"
                 >

@@ -1,9 +1,10 @@
 /**
- * SVG analog clock face. Drag anywhere on the dial to set the active hand —
- * the hour hand in `hour` mode, the minute hand in `minute` mode. Hour input
- * works on a 12-hour dial but preserves the meridian of the current value, so
- * AM/PM stays owned by the parent picker.
+ * SVG analog clock face. Both hands are draggable: touch the dial and the hand
+ * whose angle is nearest the touch point is grabbed — drag it to set the time.
+ * Hour input works on a 12-hour dial but preserves the meridian of the current
+ * value, so AM/PM stays owned by the parent picker.
  */
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 import { C } from '@/utils/colors';
@@ -22,16 +23,20 @@ export interface ClockTime {
   minute: number;
 }
 
+type Hand = 'hour' | 'minute';
+
 export function AnalogClock({
   value,
-  mode,
   onChange,
 }: {
   value: ClockTime;
-  mode: 'hour' | 'minute';
   onChange(next: ClockTime): void;
 }) {
   const { hour, minute } = value;
+  // Which hand is being dragged (null until the first touch). A ref keeps the
+  // move handler from reading a stale `grab` during the same gesture.
+  const grabRef = useRef<Hand | null>(null);
+  const [grab, setGrab] = useState<Hand | null>(null);
 
   /** Clockwise degrees from 12 o'clock for a touch point. */
   const angleOf = (x: number, y: number) => {
@@ -39,8 +44,22 @@ export function AnalogClock({
     return ((a * 180) / Math.PI + 360) % 360;
   };
 
-  const apply = (deg: number) => {
-    if (mode === 'hour') {
+  /** Current pointer angle of each hand, in the same 0-360 space. */
+  const hourAngle = (hour % 12) * 30 + minute * 0.5;
+  const minuteAngle = minute * 6;
+
+  /** Shortest circular distance between two angles. */
+  const dist = (a: number, b: number) => {
+    const d = Math.abs(a - b) % 360;
+    return d > 180 ? 360 - d : d;
+  };
+
+  /** Nearest hand to a touch angle (hour wins exact ties). */
+  const pick = (deg: number): Hand =>
+    dist(deg, hourAngle) <= dist(deg, minuteAngle) ? 'hour' : 'minute';
+
+  const apply = (deg: number, which: Hand) => {
+    if (which === 'hour') {
       let h12 = Math.round(deg / 30) % 12;
       if (h12 === 0) h12 = 12;
       const pm = hour >= 12;
@@ -50,10 +69,24 @@ export function AnalogClock({
     }
   };
 
-  const handle = (e: { nativeEvent: { locationX: number; locationY: number } }) => {
-    const dx = Math.min(Math.max(e.nativeEvent.locationX, 0), SIZE);
-    const dy = Math.min(Math.max(e.nativeEvent.locationY, 0), SIZE);
-    apply(angleOf(dx, dy));
+  const point = (e: { nativeEvent: { locationX: number; locationY: number } }) => ({
+    x: Math.min(Math.max(e.nativeEvent.locationX, 0), SIZE),
+    y: Math.min(Math.max(e.nativeEvent.locationY, 0), SIZE),
+  });
+
+  const onGrant = (e: { nativeEvent: { locationX: number; locationY: number } }) => {
+    const { x, y } = point(e);
+    const deg = angleOf(x, y);
+    const which = pick(deg);
+    grabRef.current = which;
+    setGrab(which);
+    apply(deg, which);
+  };
+
+  const onMove = (e: { nativeEvent: { locationX: number; locationY: number } }) => {
+    const { x, y } = point(e);
+    const deg = angleOf(x, y);
+    apply(deg, grabRef.current ?? pick(deg));
   };
 
   const hourRad = (((hour % 12) + minute / 60) * 30 * Math.PI) / 180;
@@ -63,10 +96,10 @@ export function AnalogClock({
     <View
       style={{ width: SIZE, height: SIZE }}
       onStartShouldSetResponder={() => true}
-      onResponderGrant={handle}
-      onResponderMove={handle}
+      onResponderGrant={onGrant}
+      onResponderMove={onMove}
       accessibilityRole="adjustable"
-      accessibilityLabel={mode === 'hour' ? 'Hour dial' : 'Minute dial'}
+      accessibilityLabel="Clock dial — drag a hand to set the time"
     >
       <Svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} pointerEvents="none">
         {/* Face */}
@@ -117,8 +150,8 @@ export function AnalogClock({
           y1={CY}
           x2={CX + Math.sin(minuteRad) * MINUTE_LEN}
           y2={CY - Math.cos(minuteRad) * MINUTE_LEN}
-          stroke={mode === 'minute' ? C.brand500 : C.slate300}
-          strokeWidth={mode === 'minute' ? 4.5 : 3}
+          stroke={grab === 'minute' ? C.brand500 : C.slate300}
+          strokeWidth={grab === 'minute' ? 4.5 : 3}
           strokeLinecap="round"
         />
 
@@ -128,8 +161,8 @@ export function AnalogClock({
           y1={CY}
           x2={CX + Math.sin(hourRad) * HOUR_LEN}
           y2={CY - Math.cos(hourRad) * HOUR_LEN}
-          stroke={mode === 'hour' ? C.brand500 : C.slate300}
-          strokeWidth={mode === 'hour' ? 5 : 3.5}
+          stroke={grab === 'hour' ? C.brand500 : C.slate300}
+          strokeWidth={grab === 'hour' ? 5 : 3.5}
           strokeLinecap="round"
         />
 

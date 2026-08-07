@@ -1,0 +1,228 @@
+/**
+ * Schedule view for the selected day: a vertical hour grid with tasks as
+ * 60-minute blocks placed at their start time, lane-packed side-by-side when
+ * they overlap. Tasks without a time render below as "Unscheduled" rows. Tap
+ * a block or row to open the task editor.
+ */
+import { Pressable, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { useAppState } from '@/hooks/use-app-state';
+import { type Task } from '@/utils/events';
+
+const HOUR_H = 56;
+const LABEL_W = 44;
+/** Blocks have no real duration in the model — every task spans one hour. */
+const BLOCK_MIN = 60;
+/** Grid window shown when the day has no timed tasks. */
+const DEFAULT_START = 7;
+const DEFAULT_END = 19;
+
+interface Timed {
+  ev: Task;
+  min: number;
+}
+
+interface Block {
+  ev: Task;
+  top: number;
+  lane: number;
+  lanes: number;
+}
+
+/** "8 AM" / "12 PM" hour label. */
+const hourLabel = (h: number): string => {
+  const h12 = h % 12 || 12;
+  return `${h12} ${h < 12 ? 'AM' : 'PM'}`;
+};
+
+/** Minutes since midnight for a `"HH:MM"` time, or null when malformed. */
+const minutesOf = (hhmm: string): number | null => {
+  const [h, m] = hhmm.split(':').map(Number);
+  if (!Number.isFinite(h) || h < 0 || h > 23) return null;
+  const mm = Number.isFinite(m) && m >= 0 && m < 60 ? m : 0;
+  return h * 60 + mm;
+};
+
+/**
+ * Lane-pack tasks within each connected overlap cluster: tasks that chain
+ * into one another share a column set (side-by-side), while clusters that
+ * don't overlap each other each get the full row width. Blocks are all
+ * BLOCK_MIN long, so overlap is simply `nextStart < clusterEnd`.
+ */
+function packBlocks(timed: Timed[], startMin: number): Block[] {
+  const out: Block[] = [];
+  let i = 0;
+  while (i < timed.length) {
+    // Grow the overlap cluster starting at i.
+    let end = timed[i].min + BLOCK_MIN;
+    let j = i + 1;
+    while (j < timed.length && timed[j].min < end) {
+      end = Math.max(end, timed[j].min + BLOCK_MIN);
+      j++;
+    }
+    // Greedy lane assignment inside [i, j).
+    const laneEnds: number[] = [];
+    const lanes: number[] = [];
+    for (let k = i; k < j; k++) {
+      const min = timed[k].min;
+      let li = laneEnds.findIndex((t) => t <= min);
+      if (li === -1) {
+        li = laneEnds.length;
+        laneEnds.push(0);
+      }
+      laneEnds[li] = min + BLOCK_MIN;
+      lanes.push(li);
+    }
+    const nLanes = laneEnds.length;
+    for (let k = i; k < j; k++) {
+      out.push({
+        ev: timed[k].ev,
+        top: ((timed[k].min - startMin) / 60) * HOUR_H,
+        lane: lanes[k - i],
+        lanes: nLanes,
+      });
+    }
+    i = j;
+  }
+  return out;
+}
+
+export function DaySchedule({ filter }: { filter: string }) {
+  const { selectedK, todayK, covering, catStyle, openEditTask } = useAppState();
+  const [width, setWidth] = useState(0);
+
+  const { timed, unscheduled } = useMemo(() => {
+    const list = covering(selectedK).filter((ev) => filter === 'all' || ev.cat === filter);
+    const timed = list
+      .filter((ev) => ev.time)
+      .map((ev) => ({ ev, min: minutesOf(ev.time!) }))
+      .filter((x): x is Timed => x.min !== null)
+      .sort((a, b) => a.min - b.min || a.ev.title.localeCompare(b.ev.title));
+    const unscheduled = list
+      .filter((ev) => !ev.time || minutesOf(ev.time) === null)
+      .sort((a, b) => a.title.localeCompare(b.title));
+    return { timed, unscheduled };
+  }, [covering, selectedK, filter]);
+
+  // Grid spans floor of the earliest task hour → ceil of the latest block end.
+  const { startHour, hours } = useMemo(() => {
+    if (timed.length === 0) return { startHour: DEFAULT_START, hours: DEFAULT_END - DEFAULT_START };
+    const first = Math.max(0, Math.floor(timed[0].min / 60));
+    const last = Math.min(24, Math.ceil((timed[timed.length - 1].min + BLOCK_MIN) / 60));
+    return { startHour: first, hours: Math.max(1, last - first) };
+  }, [timed]);
+
+  const blocks = useMemo(() => packBlocks(timed, startHour * 60), [timed, startHour]);
+
+  // Current-time marker — only on real "today", when it falls inside the grid.
+  const nowTop = useMemo(() => {
+    if (selectedK !== todayK || timed.length === 0) return -1;
+    const n = new Date();
+    const nowMin = n.getHours() * 60 + n.getMinutes();
+    const startMin = startHour * 60;
+    return nowMin >= startMin && nowMin < startMin + hours * 60 ? ((nowMin - startMin) / 60) * HOUR_H : -1;
+  }, [selectedK, todayK, timed.length, startHour, hours]);
+
+  if (timed.length === 0 && unscheduled.length === 0) {
+    return (
+      <View className="items-center py-10">
+        <Text className="text-4xl mb-2">🗓️</Text>
+        <Text className="text-sm font-extrabold text-slate-600">Nothing scheduled</Text>
+        <Text className="text-xs font-semibold text-slate-400 mt-1">
+          Try another filter or add a task with ＋
+        </Text>
+      </View>
+    );
+  }
+
+  const bodyW = Math.max(0, width - LABEL_W);
+
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {timed.length > 0 && (
+        <View style={{ height: hours * HOUR_H }}>
+          {/* Hour gridlines + labels */}
+          {Array.from({ length: hours }, (_, i) => (
+            <View key={i} className="absolute left-0 right-0" style={{ top: i * HOUR_H, height: HOUR_H }}>
+              <Text
+                className="absolute text-right text-[11px] font-bold text-slate-400"
+                style={{ top: -7, left: 0, width: LABEL_W, paddingRight: 4 }}
+              >
+                {hourLabel(startHour + i)}
+              </Text>
+              <View className="absolute top-0 h-px bg-slate-200/70" style={{ left: LABEL_W, right: 0 }} />
+            </View>
+          ))}
+
+          {/* Task blocks */}
+          {width > 0 &&
+            blocks.map((b) => {
+              const c = catStyle(b.ev.cat);
+              return (
+                <Pressable
+                  key={b.ev.id}
+                  onPress={() => openEditTask(b.ev)}
+                  accessibilityRole="button"
+                  className={`absolute rounded-l-full pl-2.5 justify-center ${c.bar} ${b.ev.done ? 'opacity-50' : ''}`}
+                  style={{
+                    left: LABEL_W + b.lane * (bodyW / b.lanes) + 2,
+                    width: bodyW / b.lanes - 4,
+                    top: b.top + 2,
+                    height: HOUR_H - 4,
+                  }}
+                >
+                  <Text className="text-white text-[11px] font-extrabold" numberOfLines={1}>
+                    {b.ev.title}
+                  </Text>
+                </Pressable>
+              );
+            })}
+
+          {/* Now marker */}
+          {nowTop >= 0 && (
+            <View className="absolute left-0 right-0" style={{ top: nowTop - 1 }}>
+              <View className="flex-row items-center">
+                <View style={{ width: LABEL_W }} />
+                <View className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                <View className="flex-1 h-[2px] bg-rose-500" />
+              </View>
+            </View>
+          )}
+        </View>
+      )}
+
+      {unscheduled.length > 0 && (
+        <View className="mt-5">
+          <Text className="text-[13px] font-extrabold text-slate-500 mb-2">Unscheduled</Text>
+          <View className="gap-2">
+            {unscheduled.map((ev) => {
+              const c = catStyle(ev.cat);
+              return (
+                <Pressable
+                  key={ev.id}
+                  onPress={() => openEditTask(ev)}
+                  accessibilityRole="button"
+                  className={`bg-white rounded-2xl shadow-sm p-3 flex-row items-center gap-3 active:scale-[.98] ${
+                    ev.done ? 'opacity-60' : ''
+                  }`}
+                >
+                  <View className="flex-1 min-w-0">
+                    <Text
+                      className={`text-[14px] font-extrabold text-slate-800 ${
+                        ev.done ? 'line-through text-slate-300' : ''
+                      }`}
+                      numberOfLines={1}
+                    >
+                      {ev.title}
+                    </Text>
+                  </View>
+                  <View className={`w-1 h-9 rounded-full ${c.bar}`} />
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
