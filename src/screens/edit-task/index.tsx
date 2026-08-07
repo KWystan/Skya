@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';
-import { addDays, keyOf, longWeekday, MONTHS, parseKey } from '@/utils/date';
+import { keyOf, longWeekday, MONTHS, parseKey } from '@/utils/date';
 import {
   NO_REPEAT,
   PRIORITIES,
@@ -61,16 +61,11 @@ function EditForm({ task }: { task: Task }) {
   const [title, setTitle] = useState(task.title);
   const [cat, setCat] = useState(task.cat);
   const [start, setStart] = useState(parseKey(task.start));
-  const [multiDay, setMultiDay] = useState(task.start !== task.end);
-  const [end, setEnd] = useState(
-    task.start !== task.end ? parseKey(task.end) : addDays(parseKey(task.start), 1),
-  );
   const [priority, setPriority] = useState<Priority>(task.priority);
   const [reminder, setReminder] = useState(task.reminder ?? false);
   const [time, setTime] = useState<string | null>(task.time ?? null);
   const [repeat, setRepeat] = useState<RepeatRule>(task.repeat ?? NO_REPEAT);
   const [showStart, setShowStart] = useState(false);
-  const [showEnd, setShowEnd] = useState(false);
   const [showTime, setShowTime] = useState(false);
   const [showRepeat, setShowRepeat] = useState(false);
 
@@ -83,7 +78,7 @@ function EditForm({ task }: { task: Task }) {
       title,
       cat,
       start: keyOf(start),
-      end: multiDay ? keyOf(end) : keyOf(start),
+      end: keyOf(start),
       priority,
       time,
       reminder,
@@ -163,44 +158,6 @@ function EditForm({ task }: { task: Task }) {
           <Icon name="chevron-down" size={15} color={C.slate400} />
         </Pressable>
         <View className={DIVIDER} />
-
-        <Pressable
-          onPress={() => setMultiDay((v) => !v)}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: multiDay }}
-          className="flex-row items-center gap-3 py-3"
-        >
-          <View className="w-7 items-center justify-center">
-            <Icon name="calendar" size={17} color={C.slate400} />
-          </View>
-          <View className="flex-1 pr-1">
-            <Text className="text-[15px] font-medium text-slate-800">Spans multiple days</Text>
-          </View>
-          <Switch
-            value={multiDay}
-            onValueChange={setMultiDay}
-            trackColor={{ false: C.brand50, true: C.brand200 }}
-            thumbColor={multiDay ? C.brand500 : C.white}
-          />
-        </Pressable>
-
-        {multiDay && (
-          <>
-            <View className={DIVIDER} />
-            <Pressable
-              onPress={() => setShowEnd(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Pick the end date"
-              className="flex-row items-center gap-3 py-3 active:opacity-80"
-            >
-              <View className="w-7 items-center justify-center">
-                <Icon name="calendar" size={17} color={C.slate400} />
-              </View>
-              <Text className="flex-1 text-[15px] font-medium text-slate-800">{formatDateLabel(keyOf(end))}</Text>
-              <Icon name="chevron-down" size={15} color={C.slate400} />
-            </Pressable>
-          </>
-        )}
 
         {/* ── Reminder / time / repeat / priority ── */}
         <View className={DIVIDER} />
@@ -319,20 +276,8 @@ function EditForm({ task }: { task: Task }) {
         initial={keyOf(start)}
         onCancel={() => setShowStart(false)}
         onConfirm={(k) => {
-          const d = parseKey(k);
-          setStart(d);
-          if (multiDay && d > end) setEnd(d);
+          setStart(parseKey(k));
           setShowStart(false);
-        }}
-      />
-      <DatePickerModal
-        visible={showEnd}
-        initial={keyOf(end)}
-        onCancel={() => setShowEnd(false)}
-        onConfirm={(k) => {
-          const d = parseKey(k);
-          setEnd(d < start ? start : d);
-          setShowEnd(false);
         }}
       />
       <TimePickerModal

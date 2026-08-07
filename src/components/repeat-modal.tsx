@@ -1,13 +1,15 @@
 /**
- * Repeat options dialog — a 2-column grid of the ten recurrence modes. Picking
- * Custom opens the nested custom-repeat dialog (every-N + day circles); every
- * other option commits a rule immediately.
+ * Repeat options dialog — a 2-column grid of the recurrence modes. Picking
+ * Custom opens the nested custom-repeat dialog (every-N + day circles), and
+ * Selected dates opens a multi-select date grid; every other option commits a
+ * rule immediately.
  */
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useState } from 'react';
 import { C } from '@/utils/colors';
 import { REPEAT_OPTIONS, repeatLabelRule, type RepeatRule } from '@/utils/events';
 import { CustomRepeatModal } from './custom-repeat-modal';
+import { SpecificDatesModal } from './specific-dates-modal';
 
 export function RepeatModal({
   visible,
@@ -21,13 +23,18 @@ export function RepeatModal({
   onSelect(rule: RepeatRule): void;
 }) {
   const [customOpen, setCustomOpen] = useState(false);
+  const [datesOpen, setDatesOpen] = useState(false);
 
   const pick = (freq: (typeof REPEAT_OPTIONS)[number]['freq']) => {
     if (freq === 'custom') {
       setCustomOpen(true);
       return;
     }
-    onSelect({ freq, every: 1, days: [] });
+    if (freq === 'dates') {
+      setDatesOpen(true);
+      return;
+    }
+    onSelect({ freq, every: 1, days: [], dates: [] });
   };
 
   return (
@@ -85,6 +92,15 @@ export function RepeatModal({
         onDone={(rule) => {
           setCustomOpen(false);
           onSelect(rule);
+        }}
+      />
+      <SpecificDatesModal
+        visible={datesOpen}
+        initial={value.freq === 'dates' ? value.dates ?? [] : []}
+        onCancel={() => setDatesOpen(false)}
+        onDone={(dates) => {
+          setDatesOpen(false);
+          onSelect({ freq: 'dates', every: 1, days: [], dates });
         }}
       />
     </Modal>

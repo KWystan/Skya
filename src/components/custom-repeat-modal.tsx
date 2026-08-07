@@ -49,7 +49,7 @@ export function CustomRepeatModal({
 
   const done = () => {
     if (days.length === 0) return;
-    onDone({ freq: 'custom', every, days: [...days] });
+    onDone({ freq: 'custom', every, days: [...days], dates: [] });
   };
 
   return (

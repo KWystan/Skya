@@ -140,7 +140,7 @@ export const PRIORITY_META: Record<Priority, { label: string; icon: IconName }> 
 
 export type RepeatFreq =
   | 'none' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly'
-  | 'custom' | 'weekday' | 'biweekly' | 'weekend';
+  | 'custom' | 'dates' | 'weekday' | 'biweekly' | 'weekend';
 
 export interface RepeatRule {
   freq: RepeatFreq;
@@ -148,6 +148,8 @@ export interface RepeatRule {
   every: number;
   /** 0 = Mon … 6 = Sun; only meaningful when freq is `custom`. */
   days: number[];
+  /** `YYYY-MM-DD` keys the task occurs on; only meaningful when freq is `dates`. */
+  dates?: string[];
 }
 
 export const REPEAT_OPTIONS: { freq: RepeatFreq; label: string }[] = [
@@ -158,6 +160,7 @@ export const REPEAT_OPTIONS: { freq: RepeatFreq; label: string }[] = [
   { freq: 'monthly', label: 'Monthly' },
   { freq: 'yearly', label: 'Yearly' },
   { freq: 'custom', label: 'Custom' },
+  { freq: 'dates', label: 'Selected dates' },
   { freq: 'weekday', label: 'Weekday' },
   { freq: 'biweekly', label: 'Biweekly' },
   { freq: 'weekend', label: 'Weekend' },
@@ -181,6 +184,15 @@ export function repeatLabelRule(rule: RepeatRule): string {
       const days = rule.days.slice().sort().map((i) => DOW[i][0]).join(' ');
       return rule.every > 1 ? `Every ${rule.every} days on ${days}` : `Weekly on ${days}`;
     }
+    case 'dates': {
+      const ds = (rule.dates ?? []).slice().sort();
+      if (ds.length === 0) return 'On selected dates';
+      const head = ds
+        .slice(0, 3)
+        .map((k) => `${MONTHS[parseKey(k).getMonth()].slice(0, 3)} ${parseKey(k).getDate()}`)
+        .join(' · ');
+      return ds.length > 3 ? `On ${ds.length} dates` : `On ${head}`;
+    }
   }
 }
 
@@ -191,6 +203,9 @@ export function repeatLabelRule(rule: RepeatRule): string {
  */
 export function occursOn(rule: RepeatRule, startK: string, k: string): boolean {
   if (rule.freq === 'none') return false;
+  // Absolute dates win regardless of the start anchor — the task shows exactly
+  // on the picked dates.
+  if (rule.freq === 'dates') return !!rule.dates && rule.dates.includes(k);
   if (k < startK) return false;
 
   const start = parseKey(startK);

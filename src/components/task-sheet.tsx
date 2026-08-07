@@ -1,7 +1,7 @@
 /**
  * "Add task" full-screen modal (RN Modal, slides up over the whole screen).
- * Title, category dropdown (base + user-created + "＋ Create New"), start/end
- * date rows opening the calendar picker, then flat rows for reminder, time,
+ * Title, category dropdown (base + user-created + "＋ Create New"), a start
+ * date row opening the calendar picker, then flat rows for reminder, time,
  * repeat, priority, submitted through `addTask`. Editing lives on the
  * full-screen `/edit-task` page instead.
  */
@@ -19,7 +19,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';
-import { addDays, keyOf, longWeekday, MONTHS, parseKey } from '@/utils/date';
+import { keyOf, longWeekday, MONTHS, parseKey } from '@/utils/date';
 import { NO_REPEAT, PRIORITIES, PRIORITY_META, repeatLabelRule, type Priority, type RepeatRule } from '@/utils/events';
 import { C } from '@/utils/colors';
 import { Gradient } from './gradient';
@@ -39,11 +39,8 @@ export function TaskSheet() {
   const [title, setTitle] = useState('');
   const [cat, setCat] = useState<string>('work');
   const [start, setStart] = useState(selected);
-  const [end, setEnd] = useState(addDays(selected, 1));
-  const [multiDay, setMultiDay] = useState(false);
   const [priority, setPriority] = useState<Priority>('normal');
   const [showStart, setShowStart] = useState(false);
-  const [showEnd, setShowEnd] = useState(false);
   const [reminder, setReminder] = useState(false);
   const [time, setTime] = useState<string | null>(null);
   const [showTime, setShowTime] = useState(false);
@@ -56,20 +53,17 @@ export function TaskSheet() {
     setTitle('');
     setCat('work');
     setStart(selected);
-    setEnd(addDays(selected, 1));
-    setMultiDay(false);
     setPriority('normal');
     setReminder(false);
     setTime(null);
     setRepeat(NO_REPEAT);
     setShowStart(false);
-    setShowEnd(false);
     setShowTime(false);
     setShowRepeat(false);
   }, [sheetOpen, selected]);
 
   const submit = () => {
-    if (!addTask({ title, cat, start: keyOf(start), end: multiDay ? keyOf(end) : keyOf(start), priority, time, reminder, repeat })) {
+    if (!addTask({ title, cat, start: keyOf(start), end: keyOf(start), priority, time, reminder, repeat })) {
       return;
     }
     closeSheet();
@@ -134,44 +128,6 @@ export function TaskSheet() {
                 <Icon name="chevron-down" size={15} color={C.slate400} />
               </Pressable>
               <View className={DIVIDER} />
-
-              <Pressable
-                onPress={() => setMultiDay((v) => !v)}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: multiDay }}
-                className="flex-row items-center gap-3 py-3"
-              >
-                <View className="w-7 items-center justify-center">
-                  <Icon name="calendar" size={17} color={C.slate400} />
-                </View>
-                <View className="flex-1 pr-1">
-                  <Text className="text-[15px] font-medium text-slate-800">Spans multiple days</Text>
-                </View>
-                <Switch
-                  value={multiDay}
-                  onValueChange={setMultiDay}
-                  trackColor={{ false: C.brand50, true: C.brand200 }}
-                  thumbColor={multiDay ? C.brand500 : C.white}
-                />
-              </Pressable>
-
-              {multiDay && (
-                <>
-                  <View className={DIVIDER} />
-                  <Pressable
-                    onPress={() => setShowEnd(true)}
-                    accessibilityRole="button"
-                    accessibilityLabel="Pick the end date"
-                    className="flex-row items-center gap-3 py-3 active:opacity-80"
-                  >
-                    <View className="w-7 items-center justify-center">
-                      <Icon name="calendar" size={17} color={C.slate400} />
-                    </View>
-                    <Text className="flex-1 text-[15px] font-medium text-slate-800">{formatDateLabel(keyOf(end))}</Text>
-                    <Icon name="chevron-down" size={15} color={C.slate400} />
-                  </Pressable>
-                </>
-              )}
 
               {/* ── Reminder / time / repeat / priority ── */}
               <View className={DIVIDER} />
@@ -285,20 +241,8 @@ export function TaskSheet() {
         initial={keyOf(start)}
         onCancel={() => setShowStart(false)}
         onConfirm={(k) => {
-          const d = parseKey(k);
-          setStart(d);
-          if (multiDay && d > end) setEnd(d);
+          setStart(parseKey(k));
           setShowStart(false);
-        }}
-      />
-      <DatePickerModal
-        visible={showEnd}
-        initial={keyOf(end)}
-        onCancel={() => setShowEnd(false)}
-        onConfirm={(k) => {
-          const d = parseKey(k);
-          setEnd(d < start ? start : d);
-          setShowEnd(false);
         }}
       />
       <TimePickerModal
