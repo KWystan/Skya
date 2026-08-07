@@ -27,6 +27,7 @@ import { C } from '@/utils/colors';
 import { Gradient } from './gradient';
 import { Icon } from './icon';
 import { EventIcon } from './event-icon';
+import { CategoryPicker } from './category-picker';
 
 export function TemplateSheet({
   visible,
@@ -38,7 +39,7 @@ export function TemplateSheet({
   tpl: TaskTemplate | null;
   onClose(): void;
 }) {
-  const { addTemplate, showToast, categories, catStyle } = useAppState();
+  const { addTemplate, showToast } = useAppState();
   const insets = useSafeAreaInsets();
 
   const [title, setTitle] = useState('');
@@ -113,10 +114,12 @@ export function TemplateSheet({
                 placeholderTextColor={C.slate400}
                 maxLength={120}
                 returnKeyType="done"
-                className="bg-white border border-brand-200 rounded-2xl px-4 py-3.5 text-[15px] font-semibold text-slate-800"
+                accessibilityLabel="Template title"
+                className="text-[17px] font-bold text-slate-800 px-1 py-3.5"
               />
+              <View className="h-px bg-brand-200/30" />
 
-              <Text className="text-[11px] font-bold text-slate-400 uppercase tracking-wide mt-4 mb-2">
+              <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mt-5 mb-2">
                 Icon
               </Text>
               <View className="flex-row flex-wrap gap-1.5">
@@ -127,7 +130,7 @@ export function TemplateSheet({
                     accessibilityRole="button"
                     accessibilityState={{ selected: emoji === e }}
                     className={`w-9 h-9 rounded-xl items-center justify-center active:scale-90 ${
-                      emoji === e ? 'bg-white border-2 border-brand-500 shadow-sm' : 'bg-brand-50/60'
+                      emoji === e ? 'bg-brand-50 border-2 border-brand-500' : 'bg-brand-50/40'
                     }`}
                   >
                     <EventIcon emoji={e} size={20} />
@@ -135,33 +138,10 @@ export function TemplateSheet({
                 ))}
               </View>
 
-              <Text className="text-[11px] font-bold text-slate-400 uppercase tracking-wide mt-4 mb-2">
-                Category
-              </Text>
-              <View className="flex-row flex-wrap gap-2">
-                {categories.map((opt) => {
-                  const c = catStyle(opt.id);
-                  const on = cat === opt.id;
-                  return (
-                    <Pressable
-                      key={opt.id}
-                      onPress={() => setCat(opt.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: on }}
-                      className={`flex-row items-center gap-1.5 px-3.5 py-2 rounded-full ${
-                        on ? `border-2 ${c.ring} bg-white` : 'border border-brand-200 bg-white'
-                      }`}
-                    >
-                      <View className={`w-2 h-2 rounded-full ${c.dot}`} />
-                      <Text className={`text-[13px] font-bold ${on ? 'text-slate-800' : 'text-slate-500'}`}>
-                        {c.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+              <CategoryPicker value={cat} onChange={setCat} />
+              <View className="h-px bg-brand-200/30" />
 
-              <Text className="text-[11px] font-bold text-slate-400 uppercase tracking-wide mt-4 mb-2">
+              <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mt-5 mb-2">
                 Priority
               </Text>
               <View className="flex-row flex-wrap gap-2">
@@ -187,7 +167,7 @@ export function TemplateSheet({
               </View>
 
               <View className="flex-row items-center mt-4">
-                <Text className="text-[11px] font-bold text-slate-400 uppercase tracking-wide">
+                <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500">
                   Time · optional
                 </Text>
                 <TextInput
@@ -197,7 +177,7 @@ export function TemplateSheet({
                   placeholderTextColor={C.slate400}
                   keyboardType="numbers-and-punctuation"
                   maxLength={5}
-                  className="ml-auto bg-white border border-brand-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 w-20 text-right"
+                  className="ml-auto text-xs font-bold text-brand-900 p-0 w-16 text-right"
                 />
               </View>
 

@@ -6,7 +6,7 @@
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
-import { DOW, keyOf, MONTHS } from '@/utils/date';
+import { DOW, keyOf } from '@/utils/date';
 import { NOTE_EMOJIS, noteMatches, repeatLabel, type Note } from '@/utils/events';
 import { C } from '@/utils/colors';
 import { Gradient } from '@/components/gradient';
@@ -57,13 +57,13 @@ export function DailyNotes() {
   const k = keyOf(selected);
 
   return (
-    <View className="mt-3 bg-white rounded-3xl border border-brand-200/60 shadow-sm p-4">
-      <View className="flex-row items-center justify-between">
+    <View className="mt-3 bg-white rounded-3xl shadow-sm p-4">
+      <View className="flex-row items-center justify-between mb-3">
         <View className="flex-row items-center gap-2">
           <Gradient colors={[C.brand50, C.brand200]} className="w-8 h-8 rounded-full items-center justify-center">
             <Icon name="repeat" size={15} color={C.brand900} strokeWidth={2.4} />
           </Gradient>
-          <Text className="text-sm font-extrabold text-slate-800">Daily Notes</Text>
+          <Text className="text-[15px] font-extrabold text-slate-800">Daily Notes</Text>
         </View>
         <Pressable
           onPress={toggleForm}
@@ -74,12 +74,8 @@ export function DailyNotes() {
         </Pressable>
       </View>
 
-      <Text className="text-[11px] font-semibold text-slate-400 mt-1.5 mb-3">
-        Repeating routines · check-off for <Text className="text-brand-900 font-extrabold">{MONTHS[selected.getMonth()]} {selected.getDate()}</Text>
-      </Text>
-
       {formOpen && (
-        <View className="mb-3 bg-brand-50/60 border border-brand-200 rounded-2xl p-3 gap-2.5">
+        <View className="mb-3 gap-3">
           <View className="flex-row gap-1.5 flex-wrap">
             {NOTE_EMOJIS.map((e) => (
               <Pressable
@@ -88,7 +84,7 @@ export function DailyNotes() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: fEmoji === e }}
                 className={`w-8 h-8 rounded-xl items-center justify-center active:scale-90 ${
-                  fEmoji === e ? 'bg-white border-2 border-brand-500 shadow-sm' : 'bg-white/70'
+                  fEmoji === e ? 'bg-brand-50 border-2 border-brand-500' : 'bg-brand-50/40'
                 }`}
               >
                 <Text className="text-base">{e}</Text>
@@ -103,8 +99,10 @@ export function DailyNotes() {
             placeholderTextColor={C.slate400}
             maxLength={120}
             returnKeyType="done"
-            className="bg-white border border-brand-200 rounded-xl px-3.5 py-2.5 text-[13px] font-bold text-slate-800"
+            accessibilityLabel="Note title"
+            className="text-[15px] font-bold text-slate-800 px-1 py-2.5"
           />
+          <View className="h-px bg-brand-200/30" />
 
           <View className="flex-row gap-1.5">
             {(
@@ -162,7 +160,7 @@ export function DailyNotes() {
           )}
 
           <View className="flex-row items-center">
-            <Text className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+            <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500">
               Time · optional
             </Text>
             <TextInput
@@ -172,7 +170,7 @@ export function DailyNotes() {
               placeholderTextColor={C.slate400}
               keyboardType="numbers-and-punctuation"
               maxLength={5}
-              className="ml-auto bg-white border border-brand-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 w-20 text-right"
+              className="ml-auto text-xs font-bold text-brand-900 p-0 w-16 text-right"
             />
           </View>
 
@@ -210,13 +208,13 @@ export function DailyNotes() {
             return (
               <View
                 key={n.id}
-                className={`flex-row items-center gap-2.5 p-2.5 rounded-2xl border ${
-                  m ? 'bg-brand-50/60 border-brand-200 shadow-sm' : 'bg-slate-50/60 border-slate-100'
+                className={`flex-row items-center gap-2.5 p-2.5 rounded-2xl ${
+                  m ? 'bg-brand-50/60' : 'bg-slate-50/60'
                 }`}
               >
                 <Checkbox done={done} enabled={m} onToggle={() => toggleNoteDone(n.id)} />
                 <View
-                  className={`w-9 h-9 rounded-xl bg-white border border-brand-200 shadow-sm items-center justify-center shrink-0 ${m ? '' : 'opacity-50'}`}
+                  className={`w-9 h-9 rounded-xl bg-white shadow-sm items-center justify-center shrink-0 ${m ? '' : 'opacity-50'}`}
                 >
                   <Text className="text-base">{n.emoji}</Text>
                 </View>
@@ -227,19 +225,10 @@ export function DailyNotes() {
                   >
                     {n.title}
                   </Text>
-                  <View className="flex-row items-center gap-1.5 flex-wrap mt-0.5">
-                    <View className="flex-row items-center gap-1 bg-brand-50 text-brand-900 px-1.5 py-0.5 rounded-full">
-                      <Icon name="repeat" size={9} color={C.brand900} strokeWidth={3} />
-                      <Text className="text-[10px] font-bold text-brand-900">{repeatLabel(n)}</Text>
-                    </View>
-                    {n.time ? (
-                      <View className="flex-row items-center gap-0.5">
-                        <Icon name="clock" size={9} color={C.slate400} strokeWidth={2.6} />
-                        <Text className="text-[10px] font-bold text-slate-400">{n.time}</Text>
-                      </View>
-                    ) : null}
-                    {!m && <Text className="text-[10px] font-bold text-slate-300">· not on this day</Text>}
-                  </View>
+                  <Text className="text-[11px] font-semibold text-slate-400 mt-0.5">
+                    {repeatLabel(n)}
+                    {n.time ? ` · ${n.time}` : ''}
+                  </Text>
                 </View>
                 <Pressable
                   onPress={() => {
