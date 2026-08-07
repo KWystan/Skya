@@ -13,9 +13,12 @@ import { Icon } from './icon';
 export function CategoryPicker({
   value,
   onChange,
+  compact,
 }: {
   value: string;
   onChange(id: string): void;
+  /** Compact pill trigger (dot + label + chevron) for inline rows. */
+  compact?: boolean;
 }) {
   const { categories, catStyle, addCategory } = useAppState();
   const [open, setOpen] = useState(false);
@@ -34,25 +37,39 @@ export function CategoryPicker({
 
   return (
     <View className="relative">
-      <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mt-5 mb-2">Category</Text>
+      {!compact && (
+        <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mt-5 mb-2">Category</Text>
+      )}
       <Pressable
         onPress={() => setOpen((v) => !v)}
         accessibilityRole="button"
         accessibilityLabel="Choose a category"
         accessibilityState={{ expanded: open }}
-        className="flex-row items-center gap-3 py-3 active:opacity-80"
+        className={
+          compact
+            ? 'flex-row items-center gap-1.5 bg-white rounded-full px-3 py-2 active:scale-95'
+            : 'flex-row items-center gap-3 py-3 active:opacity-80'
+        }
       >
-        <View className="w-7 items-center justify-center">
-          <View className={`w-3 h-3 rounded-full ${catStyle(value).dot}`} />
+        <View className={compact ? '' : 'w-7 items-center justify-center'}>
+          <View className={`${compact ? 'w-2.5 h-2.5' : 'w-3 h-3'} rounded-full ${catStyle(value).dot}`} />
         </View>
-        <Text className="flex-1 text-[15px] font-medium text-slate-800">{catStyle(value).label}</Text>
-        <Icon name="chevron-down" size={15} color={C.slate400} />
+        <Text
+          className={compact ? 'text-[12px] font-extrabold text-slate-800' : 'flex-1 text-[15px] font-medium text-slate-800'}
+        >
+          {catStyle(value).label}
+        </Text>
+        <Icon name="chevron-down" size={compact ? 13 : 15} color={C.slate500} strokeWidth={2.6} />
       </Pressable>
 
       {open && (
         <>
           <Pressable onPress={() => setOpen(false)} className="absolute -top-40 -left-40 w-[9999px] h-[9999px]" />
-          <View className="absolute left-0 right-0 top-[60px] bg-white rounded-2xl shadow-xl border border-brand-200 p-1.5 z-40">
+          <View
+            className={`absolute left-0 bg-white rounded-2xl shadow-xl border border-brand-200 p-1.5 z-40 ${
+              compact ? 'top-full mt-1.5 w-52' : 'right-0 top-[60px]'
+            }`}
+          >
             <ScrollView className="max-h-64" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               {categories.map((opt) => {
                 const c = catStyle(opt.id);

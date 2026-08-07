@@ -14,6 +14,7 @@ import { C } from '@/utils/colors';
 import { Gradient } from '@/components/gradient';
 import { Icon, type IconName } from '@/components/icon';
 import { TimePickerModal } from '@/components/time-picker-modal';
+import { CategoryPicker } from '@/components/category-picker';
 
 const MIN_CUSTOM_MIN = 15;
 const MAX_CUSTOM_MIN = 720;
@@ -283,7 +284,7 @@ function IconBtn({
 }
 
 function BlockForm() {
-  const { planner, plannerSetDraft, plannerSaveBlock, plannerCancelBlock, categories, catStyle } = useAppState();
+  const { planner, plannerSetDraft, plannerSaveBlock, plannerCancelBlock } = useAppState();
   const [showTime, setShowTime] = useState(false);
   if (!planner) return null;
   const d = planner.draft;
@@ -310,62 +311,36 @@ function BlockForm() {
         <Icon name="chevron-down" size={16} color={C.slate400} strokeWidth={2.6} />
       </Pressable>
 
-      {/* Duration */}
-      <View>
-        <Text className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Duration</Text>
-        <View className="flex-row flex-wrap gap-1.5">
-          {DURATION_OPTIONS.map((o) => {
-            const on = !d.customDuration && d.durationMin === o.minutes;
-            return (
-              <Pressable
-                key={o.minutes}
-                onPress={() => plannerSetDraft({ durationMin: o.minutes, customDuration: false })}
-                accessibilityRole="button"
-                accessibilityLabel={o.label}
-                accessibilityState={{ selected: on }}
-                className={`px-3 py-1.5 rounded-full ${on ? 'bg-brand-500' : 'bg-white'}`}
-              >
-                <Text className={`text-[12px] font-extrabold ${on ? 'text-white' : 'text-slate-600'}`}>
-                  {o.label}
-                </Text>
-              </Pressable>
-            );
-          })}
+      {/* Category + duration side by side */}
+      <View className="flex-row items-center gap-2">
+        <CategoryPicker compact value={d.cat} onChange={(id) => plannerSetDraft({ cat: id })} />
+        <DurationDropdown
+          durationMin={d.durationMin}
+          custom={d.customDuration}
+          onChange={(durationMin, customDuration) => plannerSetDraft({ durationMin, customDuration })}
+        />
+      </View>
+      {d.customDuration && (
+        <View className="flex-row items-center justify-between bg-white rounded-2xl px-3 py-2">
           <Pressable
-            onPress={() => plannerSetDraft({ customDuration: true })}
+            onPress={() => plannerSetDraft({ durationMin: Math.max(MIN_CUSTOM_MIN, d.durationMin - 15) })}
+            className="w-9 h-9 items-center justify-center active:opacity-70"
             accessibilityRole="button"
-            accessibilityLabel="Custom duration"
-            accessibilityState={{ selected: d.customDuration }}
-            className={`px-3 py-1.5 rounded-full ${d.customDuration ? 'bg-brand-500' : 'bg-white'}`}
+            accessibilityLabel="Decrease duration"
           >
-            <Text className={`text-[12px] font-extrabold ${d.customDuration ? 'text-white' : 'text-slate-600'}`}>
-              Custom
-            </Text>
+            <Icon name="minus" size={16} color={C.brand500} strokeWidth={3} />
+          </Pressable>
+          <Text className="text-[15px] font-extrabold text-slate-800">{fmtDuration(d.durationMin)}</Text>
+          <Pressable
+            onPress={() => plannerSetDraft({ durationMin: Math.min(MAX_CUSTOM_MIN, d.durationMin + 15) })}
+            className="w-9 h-9 items-center justify-center active:opacity-70"
+            accessibilityRole="button"
+            accessibilityLabel="Increase duration"
+          >
+            <Icon name="plus" size={16} color={C.brand500} strokeWidth={3} />
           </Pressable>
         </View>
-
-        {d.customDuration && (
-          <View className="flex-row items-center justify-between mt-2 bg-white rounded-2xl px-3 py-2">
-            <Pressable
-              onPress={() => plannerSetDraft({ durationMin: Math.max(MIN_CUSTOM_MIN, d.durationMin - 15) })}
-              className="w-9 h-9 items-center justify-center active:opacity-70"
-              accessibilityRole="button"
-              accessibilityLabel="Decrease duration"
-            >
-              <Icon name="minus" size={16} color={C.brand500} strokeWidth={3} />
-            </Pressable>
-            <Text className="text-[15px] font-extrabold text-slate-800">{fmtDuration(d.durationMin)}</Text>
-            <Pressable
-              onPress={() => plannerSetDraft({ durationMin: Math.min(MAX_CUSTOM_MIN, d.durationMin + 15) })}
-              className="w-9 h-9 items-center justify-center active:opacity-70"
-              accessibilityRole="button"
-              accessibilityLabel="Increase duration"
-            >
-              <Icon name="plus" size={16} color={C.brand500} strokeWidth={3} />
-            </Pressable>
-          </View>
-        )}
-      </View>
+      )}
 
       {/* Activity title */}
       <TextInput
@@ -378,33 +353,6 @@ function BlockForm() {
         className="text-[14px] font-bold text-slate-800 px-1 py-3"
       />
       <View className="h-px bg-brand-200/30" />
-
-      {/* Category chips (base + custom, same data as task-sheet) */}
-      <View>
-        <Text className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Category</Text>
-        <View className="flex-row flex-wrap gap-1.5">
-          {categories.map((c) => {
-            const on = c.id === d.cat;
-            const style = catStyle(c.id);
-            return (
-              <Pressable
-                key={c.id}
-                onPress={() => plannerSetDraft({ cat: c.id })}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                className={`flex-row items-center gap-1.5 px-3 py-1.5 rounded-full ${
-                  on ? 'bg-brand-500' : 'bg-white'
-                }`}
-              >
-                <View className={`w-2 h-2 rounded-full ${style.dot}`} />
-                <Text className={`text-[12px] font-bold ${on ? 'text-white' : 'text-slate-600'}`}>
-                  {c.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
 
       {/* Optional notes (expandable) */}
       <Pressable
@@ -466,6 +414,76 @@ function BlockForm() {
           setShowTime(false);
         }}
       />
+    </View>
+  );
+}
+
+/**
+ * Compact duration dropdown for the block form — a pill showing the current
+ * length that expands into the preset options + "Custom" (the custom stepper
+ * renders below the row once selected).
+ */
+function DurationDropdown({
+  durationMin,
+  custom,
+  onChange,
+}: {
+  durationMin: number;
+  custom: boolean;
+  onChange(durationMin: number, custom: boolean): void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View className="relative">
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityLabel="Duration"
+        accessibilityState={{ expanded: open }}
+        className="flex-row items-center gap-1.5 bg-white rounded-full px-3 py-2 active:scale-95"
+      >
+        <Text className="text-[12px] font-extrabold text-slate-800">{fmtDuration(durationMin)}</Text>
+        <Icon name="chevron-down" size={13} color={C.slate500} strokeWidth={2.6} />
+      </Pressable>
+
+      {open && (
+        <>
+          <Pressable onPress={() => setOpen(false)} className="absolute -top-40 -left-40 w-[9999px] h-[9999px]" />
+          <View className="absolute left-0 top-full mt-1.5 w-40 bg-white rounded-2xl shadow-xl border border-brand-200 p-1.5 z-40">
+            {DURATION_OPTIONS.map((o) => {
+              const on = !custom && durationMin === o.minutes;
+              return (
+                <Pressable
+                  key={o.minutes}
+                  onPress={() => {
+                    onChange(o.minutes, false);
+                    setOpen(false);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  className="flex-row items-center justify-between px-3 py-2 rounded-xl active:bg-brand-50"
+                >
+                  <Text className={`text-[13px] font-bold ${on ? 'text-brand-900' : 'text-slate-600'}`}>{o.label}</Text>
+                  {on && <Icon name="check" size={14} color={C.brand500} strokeWidth={3} />}
+                </Pressable>
+              );
+            })}
+            <View className="h-px bg-brand-200/40 my-1" />
+            <Pressable
+              onPress={() => {
+                onChange(durationMin, true);
+                setOpen(false);
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: custom }}
+              className="flex-row items-center justify-between px-3 py-2 rounded-xl active:bg-brand-50"
+            >
+              <Text className={`text-[13px] font-bold ${custom ? 'text-brand-900' : 'text-slate-600'}`}>Custom</Text>
+              {custom && <Icon name="check" size={14} color={C.brand500} strokeWidth={3} />}
+            </Pressable>
+          </View>
+        </>
+      )}
     </View>
   );
 }
