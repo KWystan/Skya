@@ -1,9 +1,9 @@
 /**
- * "Add / edit task" bottom sheet (RN Modal, slide-up). Title, category chips
+ * "Add task" bottom sheet (RN Modal, slide-up). Title, category dropdown
  * (base + user-created + "＋ Create New"), start/end date rows opening the
  * calendar picker, a collapsible "More options" drawer (reminder, time, repeat,
- * priority), submitted through `addTask` / `editTask`. Editing an existing task
- * pre-fills the form and offers delete.
+ * priority), submitted through `addTask`. Editing lives on the full-screen
+ * `/edit-task` page instead.
  */
 import {
   KeyboardAvoidingView,
@@ -34,7 +34,7 @@ import { RepeatModal } from './repeat-modal';
 const DIVIDER = 'h-px bg-brand-200/30';
 
 export function TaskSheet() {
-  const { sheetOpen, editingTask, selected, addTask, editTask, deleteTask, closeSheet, showToast } = useAppState();
+  const { sheetOpen, selected, addTask, closeSheet, showToast } = useAppState();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
 
@@ -53,56 +53,31 @@ export function TaskSheet() {
   const [repeat, setRepeat] = useState<RepeatRule>(NO_REPEAT);
   const [showRepeat, setShowRepeat] = useState(false);
 
-  // Reset the form each time the sheet opens, anchored to the selected date
-  // (or pre-filled when an existing task is being edited).
+  // Reset the form each time the sheet opens, anchored to the selected date.
   useEffect(() => {
     if (!sheetOpen) return;
-    if (editingTask) {
-      const s = parseKey(editingTask.start);
-      const multi = editingTask.start !== editingTask.end;
-      setTitle(editingTask.title);
-      setCat(editingTask.cat);
-      setStart(s);
-      setMultiDay(multi);
-      setEnd(multi ? parseKey(editingTask.end) : addDays(s, 1));
-      setPriority(editingTask.priority);
-      setReminder(editingTask.reminder ?? false);
-      setTime(editingTask.time ?? null);
-      setRepeat(editingTask.repeat ?? NO_REPEAT);
-    } else {
-      setTitle('');
-      setCat('work');
-      setStart(selected);
-      setEnd(addDays(selected, 1));
-      setMultiDay(false);
-      setPriority('normal');
-      setReminder(false);
-      setTime(null);
-      setRepeat(NO_REPEAT);
-    }
+    setTitle('');
+    setCat('work');
+    setStart(selected);
+    setEnd(addDays(selected, 1));
+    setMultiDay(false);
+    setPriority('normal');
+    setReminder(false);
+    setTime(null);
+    setRepeat(NO_REPEAT);
     setShowStart(false);
     setShowEnd(false);
     setShowTime(false);
     setShowRepeat(false);
     setMoreOpen(false);
-  }, [sheetOpen, editingTask, selected]);
+  }, [sheetOpen, selected]);
 
   const submit = () => {
-    const input = {
-      title,
-      cat,
-      start: keyOf(start),
-      end: multiDay ? keyOf(end) : keyOf(start),
-      priority,
-      time,
-      reminder,
-      repeat,
-    };
-    const ok = editingTask ? editTask(editingTask.id, input) : addTask(input);
-    if (ok) {
-      closeSheet();
-      showToast(editingTask ? 'Task updated ✓' : 'Task added ✓');
+    if (!addTask({ title, cat, start: keyOf(start), end: multiDay ? keyOf(end) : keyOf(start), priority, time, reminder, repeat })) {
+      return;
     }
+    closeSheet();
+    showToast('Task added ✓');
   };
 
   return (
@@ -124,33 +99,15 @@ export function TaskSheet() {
               <View className="w-10 h-1 rounded-full bg-brand-200" />
             </View>
             <View className="flex-row items-center justify-between mt-3 mb-4">
-              <Text className="text-[17px] font-extrabold text-slate-800">
-                {editingTask ? 'Edit task' : 'New task'}
-              </Text>
-              <View className="flex-row items-center gap-2">
-                {editingTask && (
-                  <Pressable
-                    onPress={() => {
-                      deleteTask(editingTask.id);
-                      closeSheet();
-                      showToast('Task removed 🗑');
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Delete task"
-                    className="w-8 h-8 rounded-full bg-rose-50 items-center justify-center active:scale-90"
-                  >
-                    <Icon name="trash" size={15} color="#E11D48" strokeWidth={2.4} />
-                  </Pressable>
-                )}
-                <Pressable
-                  onPress={closeSheet}
-                  accessibilityRole="button"
-                  accessibilityLabel="Close"
-                  className="w-8 h-8 rounded-full bg-brand-50 items-center justify-center active:scale-90"
-                >
-                  <Icon name="close" size={15} color={C.brand900} strokeWidth={2.6} />
-                </Pressable>
-              </View>
+              <Text className="text-[17px] font-extrabold text-slate-800">New task</Text>
+              <Pressable
+                onPress={closeSheet}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                className="w-8 h-8 rounded-full bg-brand-50 items-center justify-center active:scale-90"
+              >
+                <Icon name="close" size={15} color={C.brand900} strokeWidth={2.6} />
+              </Pressable>
             </View>
 
             <ScrollView
@@ -336,13 +293,11 @@ export function TaskSheet() {
               <Pressable
                 onPress={submit}
                 accessibilityRole="button"
-                accessibilityLabel={editingTask ? 'Save task' : 'Add task'}
+                accessibilityLabel="Add task"
                 className="mt-5 rounded-2xl overflow-hidden active:opacity-90"
               >
                 <Gradient colors={[C.brand500, C.brand900]} className="py-3.5 rounded-2xl items-center shadow-md">
-                  <Text className="text-white text-[15px] font-extrabold">
-                    {editingTask ? 'Save changes' : 'Add task'}
-                  </Text>
+                  <Text className="text-white text-[15px] font-extrabold">Add task</Text>
                 </Gradient>
               </Pressable>
             </ScrollView>

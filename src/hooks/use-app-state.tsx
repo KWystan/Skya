@@ -8,6 +8,7 @@
  * rewrites a full snapshot. The app still launches at real "today"; the view
  * month and selected date are transient and reset each launch.
  */
+import { router } from 'expo-router';
 import {
   createContext,
   useCallback,
@@ -585,13 +586,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   );
 
   const openSheet = useCallback(() => setSheet({ open: true, task: null }), []);
+  // Editing lives on the full-screen `/edit-task` page (styling mirror of the
+  // Start Your Day plan step); the sheet state only carries the task there.
+  // Recurring tasks render as per-occurrence copies with a `#<date>` suffix
+  // (and a single-day start/end) in month views — always edit the canonical
+  // base task so its schedule isn't collapsed to one day on save.
   const openEditTask = useCallback(
     (t: Task) => {
-      // Recurring tasks render as per-occurrence copies with a `#<date>` suffix
-      // (and a single-day start/end) in month views. Always edit the canonical
-      // base task so its schedule isn't collapsed to one day on save.
       const base = tasks.find((x) => x.id === t.id.split('#')[0]);
-      setSheet({ open: true, task: base ?? t });
+      setSheet({ open: false, task: base ?? t });
+      router.push('/edit-task');
     },
     [tasks],
   );

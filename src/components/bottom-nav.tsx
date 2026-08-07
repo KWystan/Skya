@@ -39,7 +39,7 @@ function BottomNavContent() {
     if (pathname !== '/start-day') pushingRef.current = false;
   }, [pathname]);
 
-  if (pathname === '/start-day') return null;
+  if (pathname === '/start-day' || pathname === '/edit-task') return null;
 
   return (
     <View
