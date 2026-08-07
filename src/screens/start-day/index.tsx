@@ -4,7 +4,7 @@
  * that saves as a named day plan + discrete single-day tasks.
  */
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';
@@ -19,7 +19,7 @@ const MIN_CUSTOM_MIN = 15;
 const MAX_CUSTOM_MIN = 720;
 
 export function StartDayScreen() {
-  const { planner } = useAppState();
+  const { planner, closePlanner } = useAppState();
   const router = useRouter();
   const [hadPlanner, setHadPlanner] = useState(false);
 
@@ -30,6 +30,10 @@ export function StartDayScreen() {
   useEffect(() => {
     if (!planner && !hadPlanner) router.replace('/');
   }, [planner, hadPlanner, router]);
+  // Leaving the route (close, save, or system/hardware back) clears the
+  // in-flight planner so a later remount can't surface a phantom session.
+  // closePlanner is idempotent — safe alongside the explicit calls below.
+  useEffect(() => () => closePlanner(), [closePlanner]);
 
   if (!planner) return null;
 
@@ -43,10 +47,13 @@ export function StartDayScreen() {
 function NameStep() {
   const { planner, plannerSetName, plannerGoPlan, closePlanner } = useAppState();
   const router = useRouter();
+  const closingRef = useRef(false);
   if (!planner) return null;
   const date = parseKey(planner.k);
   const ready = planner.name.trim().length > 0;
   const close = () => {
+    if (closingRef.current) return;
+    closingRef.current = true;
     closePlanner();
     router.back();
   };
@@ -100,11 +107,16 @@ function PlanStep() {
   const { planner, plannerGoName, plannerBeginBlock, plannerSave, openSheet } = useAppState();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const savingRef = useRef(false);
   if (!planner) return null;
   const date = parseKey(planner.k);
   const totalMin = planner.blocks.reduce((s, b) => s + b.durationMin, 0);
 
   const handleSave = () => {
+    // One-shot guard: two rapid taps would otherwise run plannerSave() twice
+    // against the same closure and call router.back() twice.
+    if (savingRef.current) return;
+    savingRef.current = true;
     if (plannerSave()) router.back();
   };
 

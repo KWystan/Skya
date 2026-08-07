@@ -3,20 +3,24 @@
  * templates and custom categories, plus the small amount of UI chrome shared
  * app-wide (toast + add-task sheet). Consumed through `useAppState()`.
  *
- * State is in-memory only — nothing persists across reloads. The app launches
- * at real "today" and starts empty.
+ * All data (tasks, notes, templates, custom categories, day plans, profile,
+ * notifications) persists to a local SQLite DB via `@/utils/db` — every change
+ * rewrites a full snapshot. The app still launches at real "today"; the view
+ * month and selected date are transient and reset each launch.
  */
 import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { clampDay, keyOf, makeKey, parseKey } from '@/utils/date';
-import { DEFAULT_NOTIFICATIONS, DEFAULT_PROFILE, type NotificationPrefs, type ProfileSettings } from '@/utils/settings';
+import { hydrateAll, persistAll } from '@/utils/db';
+import { type NotificationPrefs, type ProfileSettings } from '@/utils/settings';
 import {
   BASE_CATEGORIES,
   BASE_CAT_STYLE,
@@ -199,6 +203,14 @@ const freshDraft = (): PlannerBlockDraft => ({
   notesOpen: false,
 });
 
+/**
+ * Persisted snapshot loaded once per JS load. Read-only — the state setters
+ * below own the live copies; this just seeds their initial values and the id
+ * counters. Runs synchronously (expo-sqlite sync API), so the first render
+ * already carries persisted data with no loading flash.
+ */
+const INITIAL = hydrateAll();
+
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const today = useMemo(() => {
     const n = new Date();
@@ -210,14 +222,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [selectedK, setSelectedK] = useState(todayK);
   const [viewY, setViewY] = useState(today.getFullYear());
   const [viewM, setViewM] = useState(today.getMonth());
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [templates, setTemplates] = useState<TaskTemplate[]>([]);
-  const [customCategories, setCustomCategories] = useState<CustomCategory[]>([]);
-  const [dayPlans, setDayPlans] = useState<DayPlan[]>([]);
+  const [tasks, setTasks] = useState<Task[]>(INITIAL.tasks);
+  const [notes, setNotes] = useState<Note[]>(INITIAL.notes);
+  const [templates, setTemplates] = useState<TaskTemplate[]>(INITIAL.templates);
+  const [customCategories, setCustomCategories] = useState<CustomCategory[]>(INITIAL.customCategories);
+  const [dayPlans, setDayPlans] = useState<DayPlan[]>(INITIAL.dayPlans);
   const [planner, setPlanner] = useState<PlannerState | null>(null);
-  const [profile, setProfile] = useState<ProfileSettings>(DEFAULT_PROFILE);
-  const [notifications, setNotifications] = useState<NotificationPrefs>(DEFAULT_NOTIFICATIONS);
+  const [profile, setProfile] = useState<ProfileSettings>(INITIAL.profile);
+  const [notifications, setNotifications] = useState<NotificationPrefs>(INITIAL.notifications);
   const [toast, setToast] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ open: boolean; task: Task | null }>({ open: false, task: null });
   const sheetOpen = sheet.open;
@@ -225,8 +237,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const selected = useMemo(() => parseKey(selectedK), [selectedK]);
 
-  const uidRef = useRef(1);
-  const catRef = useRef(1);
+  // Seeded past any persisted ids so new ids can't collide with existing rows.
+  const uidRef = useRef(INITIAL.uidNext);
+  const catRef = useRef(INITIAL.catNext);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -680,9 +693,19 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     };
     setPlanner((prev) => {
       if (!prev) return prev;
-      const blocks = d.editingId
-        ? prev.blocks.map((b) => (b.id === block.id ? block : b))
-        : [...prev.blocks, block].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+      // Edit keeps the block's manual position; a new block is inserted at its
+      // start-time slot without re-sorting (a full re-sort would wipe the
+      // manual order set via the up/down arrows).
+      if (d.editingId) {
+        return {
+          ...prev,
+          blocks: prev.blocks.map((b) => (b.id === block.id ? block : b)),
+          blockFormOpen: false,
+          draft: freshDraft(),
+        };
+      }
+      const i = prev.blocks.findIndex((b) => b.start > block.start);
+      const blocks = i < 0 ? [...prev.blocks, block] : [...prev.blocks.slice(0, i), block, ...prev.blocks.slice(i)];
       return { ...prev, blocks, blockFormOpen: false, draft: freshDraft() };
     });
     return true;
@@ -747,6 +770,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     showToast('Day planned ✨');
     return true;
   }, [planner, showToast]);
+
+  /**
+   * Persist a full snapshot to SQLite whenever any data slice changes. Tiny
+   * data + local SQLite makes a whole-snapshot rewrite per change sub-ms.
+   */
+  useEffect(() => {
+    persistAll({ tasks, notes, templates, customCategories, dayPlans, profile, notifications });
+  }, [tasks, notes, templates, customCategories, dayPlans, profile, notifications]);
 
   const value = useMemo<AppStateValue>(
     () => ({
