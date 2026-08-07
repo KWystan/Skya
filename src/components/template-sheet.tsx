@@ -130,7 +130,7 @@ export function TemplateSheet({
                     accessibilityRole="button"
                     accessibilityState={{ selected: emoji === e }}
                     className={`w-9 h-9 rounded-xl items-center justify-center active:scale-90 ${
-                      emoji === e ? 'bg-brand-50 border-2 border-brand-500' : 'bg-brand-50/40'
+                      emoji === e ? 'bg-brand-500' : 'bg-brand-50/40'
                     }`}
                   >
                     <EventIcon emoji={e} size={20} />
@@ -154,11 +154,11 @@ export function TemplateSheet({
                       accessibilityRole="button"
                       accessibilityState={{ selected: on }}
                       className={`flex-row items-center gap-1 px-3.5 py-2 rounded-full ${
-                        on ? 'border-2 border-brand-500 bg-white' : 'border border-brand-200 bg-white'
+                        on ? 'bg-brand-500' : 'bg-brand-50'
                       }`}
                     >
-                      <Icon name={PRIORITY_META[id].icon} size={12} color={C.slate600} strokeWidth={2.4} />
-                      <Text className={`text-[13px] font-bold ${on ? 'text-brand-900' : 'text-slate-500'}`}>
+                      <Icon name={PRIORITY_META[id].icon} size={12} color={on ? C.white : C.slate600} strokeWidth={2.4} />
+                      <Text className={`text-[13px] font-bold ${on ? 'text-white' : 'text-slate-500'}`}>
                         {PRIORITY_META[id].label}
                       </Text>
                     </Pressable>

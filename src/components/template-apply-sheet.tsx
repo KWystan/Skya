@@ -124,7 +124,7 @@ export function TemplateApplySheet({
               </View>
             </View>
 
-            <Text className="text-[11px] font-bold text-slate-400 uppercase tracking-wide mt-4 mb-2">
+            <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mt-5 mb-2">
               Apply to
             </Text>
             <View className="flex-row flex-wrap gap-2">
@@ -136,11 +136,9 @@ export function TemplateApplySheet({
                     onPress={() => setTarget(t.id)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
-                    className={`px-3.5 py-2 rounded-full ${
-                      on ? 'border-2 border-brand-500 bg-white' : 'border border-brand-200 bg-white'
-                    }`}
+                    className={`px-3.5 py-2 rounded-full ${on ? 'bg-brand-500' : 'bg-brand-50'}`}
                   >
-                    <Text className={`text-[13px] font-bold ${on ? 'text-brand-900' : 'text-slate-500'}`}>
+                    <Text className={`text-[13px] font-bold ${on ? 'text-white' : 'text-slate-500'}`}>
                       {t.label}
                     </Text>
                   </Pressable>

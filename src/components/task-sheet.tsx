@@ -305,7 +305,9 @@ export function TaskSheet() {
                   <View className={DIVIDER} />
                   {/* Priority */}
                   <View className="py-3">
-                    <Text className="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-2">Priority</Text>
+                    <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mb-2">
+                      Priority
+                    </Text>
                     <View className="flex-row flex-wrap gap-2">
                       {PRIORITIES.map((id) => {
                         const on = priority === id;
@@ -316,11 +318,11 @@ export function TaskSheet() {
                             accessibilityRole="button"
                             accessibilityState={{ selected: on }}
                             className={`flex-row items-center gap-1 px-3 py-1.5 rounded-full ${
-                              on ? 'border-2 border-brand-500 bg-white' : 'border border-brand-200 bg-white'
+                              on ? 'bg-brand-500' : 'bg-brand-50'
                             }`}
                           >
-                            <Icon name={PRIORITY_META[id].icon} size={12} color={C.slate600} strokeWidth={2.4} />
-                            <Text className={`text-[13px] font-bold ${on ? 'text-brand-900' : 'text-slate-500'}`}>
+                            <Icon name={PRIORITY_META[id].icon} size={12} color={on ? C.white : C.slate600} strokeWidth={2.4} />
+                            <Text className={`text-[13px] font-bold ${on ? 'text-white' : 'text-slate-500'}`}>
                               {PRIORITY_META[id].label}
                             </Text>
                           </Pressable>

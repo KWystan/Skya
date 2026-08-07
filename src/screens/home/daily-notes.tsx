@@ -84,7 +84,7 @@ export function DailyNotes() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: fEmoji === e }}
                 className={`w-8 h-8 rounded-xl items-center justify-center active:scale-90 ${
-                  fEmoji === e ? 'bg-brand-50 border-2 border-brand-500' : 'bg-brand-50/40'
+                  fEmoji === e ? 'bg-brand-500' : 'bg-brand-50/40'
                 }`}
               >
                 <Text className="text-base">{e}</Text>
