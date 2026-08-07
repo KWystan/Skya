@@ -36,7 +36,7 @@ export function Agenda() {
         {dayName && (
           <View className="flex-row items-center gap-1 mt-0.5">
             <Icon name="sun" size={12} color={C.brand500} strokeWidth={2.6} />
-            <Text className="text-[11px] font-bold text-brand-500">{dayName}</Text>
+            <Text numberOfLines={1} className="text-[11px] font-bold text-brand-500 shrink">{dayName}</Text>
           </View>
         )}
       </View>
