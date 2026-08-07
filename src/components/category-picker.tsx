@@ -47,19 +47,23 @@ export function CategoryPicker({
         accessibilityState={{ expanded: open }}
         className={
           compact
-            ? 'flex-row items-center gap-1.5 bg-white rounded-full px-3 py-2 active:scale-95'
+            ? 'flex-row items-center gap-1.5 py-1.5 active:scale-95'
             : 'flex-row items-center gap-3 py-3 active:opacity-80'
         }
       >
-        <View className={compact ? '' : 'w-7 items-center justify-center'}>
-          <View className={`${compact ? 'w-2.5 h-2.5' : 'w-3 h-3'} rounded-full ${catStyle(value).dot}`} />
-        </View>
+        {compact ? (
+          <Icon name="tag" size={15} color={C.brand500} strokeWidth={2.2} />
+        ) : (
+          <View className="w-7 items-center justify-center">
+            <View className={`w-3 h-3 rounded-full ${catStyle(value).dot}`} />
+          </View>
+        )}
         <Text
-          className={compact ? 'text-[12px] font-extrabold text-slate-800' : 'flex-1 text-[15px] font-medium text-slate-800'}
+          className={compact ? 'text-[13px] font-bold text-brand-900' : 'flex-1 text-[15px] font-medium text-slate-800'}
         >
           {catStyle(value).label}
         </Text>
-        <Icon name="chevron-down" size={compact ? 13 : 15} color={C.slate500} strokeWidth={2.6} />
+        <Icon name="chevron-down" size={compact ? 14 : 15} color={compact ? C.brand500 : C.slate400} strokeWidth={2.6} />
       </Pressable>
 
       {open && (

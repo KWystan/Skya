@@ -311,6 +311,18 @@ function BlockForm() {
         <Icon name="chevron-down" size={16} color={C.slate400} strokeWidth={2.6} />
       </Pressable>
 
+      {/* Activity title */}
+      <TextInput
+        value={d.title}
+        onChangeText={(t) => plannerSetDraft({ title: t })}
+        placeholder="What are you doing?"
+        placeholderTextColor={C.slate400}
+        maxLength={120}
+        accessibilityLabel="Activity title"
+        className="text-[14px] font-bold text-slate-800 px-1 py-3"
+      />
+      <View className="h-px bg-brand-200/30" />
+
       {/* Category + duration side by side */}
       <View className="flex-row items-center gap-2">
         <CategoryPicker compact value={d.cat} onChange={(id) => plannerSetDraft({ cat: id })} />
@@ -341,18 +353,6 @@ function BlockForm() {
           </Pressable>
         </View>
       )}
-
-      {/* Activity title */}
-      <TextInput
-        value={d.title}
-        onChangeText={(t) => plannerSetDraft({ title: t })}
-        placeholder="What are you doing?"
-        placeholderTextColor={C.slate400}
-        maxLength={120}
-        accessibilityLabel="Activity title"
-        className="text-[14px] font-bold text-slate-800 px-1 py-3"
-      />
-      <View className="h-px bg-brand-200/30" />
 
       {/* Optional notes (expandable) */}
       <Pressable
@@ -440,10 +440,11 @@ function DurationDropdown({
         accessibilityRole="button"
         accessibilityLabel="Duration"
         accessibilityState={{ expanded: open }}
-        className="flex-row items-center gap-1.5 bg-white rounded-full px-3 py-2 active:scale-95"
+        className="flex-row items-center gap-1.5 py-1.5 active:scale-95"
       >
-        <Text className="text-[12px] font-extrabold text-slate-800">{fmtDuration(durationMin)}</Text>
-        <Icon name="chevron-down" size={13} color={C.slate500} strokeWidth={2.6} />
+        <Icon name="clock" size={15} color={C.brand500} strokeWidth={2.2} />
+        <Text className="text-[13px] font-bold text-brand-900">{fmtDuration(durationMin)}</Text>
+        <Icon name="chevron-down" size={14} color={C.brand500} strokeWidth={2.6} />
       </Pressable>
 
       {open && (
