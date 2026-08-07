@@ -1,8 +1,9 @@
 /**
  * Floating 5-slot bottom navigation. Home / Calendar / Profile route to real
- * screens; the raised ＋ opens the add-task sheet; Alerts is a prototype
+ * screens; the raised ＋ opens the Start Your Day planner; Alerts is a prototype
  * placeholder that surfaces a toast.
  */
+import { useEffect, useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { usePathname, useRootNavigationState, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,10 +29,15 @@ export function BottomNav() {
 }
 
 function BottomNavContent() {
-  const { showToast, openSheet, selectedK, openPlanner } = useAppState();
+  const { showToast, selectedK, openPlanner } = useAppState();
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
+  const pushingRef = useRef(false);
+
+  useEffect(() => {
+    if (pathname !== '/start-day') pushingRef.current = false;
+  }, [pathname]);
 
   if (pathname === '/start-day') return null;
 
@@ -57,6 +63,8 @@ function BottomNavContent() {
 
         <Pressable
           onPress={() => {
+            if (pushingRef.current) return;
+            pushingRef.current = true;
             openPlanner(selectedK);
             router.push('/start-day');
           }}
