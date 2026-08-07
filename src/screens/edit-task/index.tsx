@@ -1,8 +1,7 @@
 /**
- * "Edit task" full-screen page, styled after the Start Your Day planner's
- * plan step: header with back chevron + title/date/repeat badge, flat form
- * rows, and a footer with a delete link + gradient save. Replaces the old
- * bottom-sheet edit flow — the TaskSheet modal is now add-only.
+ * "Edit task" full-screen page: header with back chevron + title/date/repeat
+ * badge, flat form rows, and a footer with a delete link + gradient save.
+ * Replaces the old bottom-sheet edit flow — the TaskSheet modal is now add-only.
  */
 import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useEffect, useRef, useState } from 'react';

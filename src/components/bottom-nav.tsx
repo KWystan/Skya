@@ -1,9 +1,8 @@
 /**
  * Floating 5-slot bottom navigation. Home / Calendar / Profile route to real
- * screens; the raised ＋ opens the Start Your Day planner; Alerts is a prototype
+ * screens; the raised ＋ opens the add-task modal; Alerts is a prototype
  * placeholder that surfaces a toast.
  */
-import { useEffect, useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { usePathname, useRootNavigationState, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,17 +28,12 @@ export function BottomNav() {
 }
 
 function BottomNavContent() {
-  const { showToast, selectedK, openPlanner } = useAppState();
+  const { showToast, openSheet } = useAppState();
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const pushingRef = useRef(false);
 
-  useEffect(() => {
-    if (pathname !== '/start-day') pushingRef.current = false;
-  }, [pathname]);
-
-  if (pathname === '/start-day' || pathname === '/edit-task') return null;
+  if (pathname === '/edit-task') return null;
 
   return (
     <View
@@ -62,14 +56,9 @@ function BottomNavContent() {
         />
 
         <Pressable
-          onPress={() => {
-            if (pushingRef.current) return;
-            pushingRef.current = true;
-            openPlanner(selectedK);
-            router.push('/start-day');
-          }}
+          onPress={openSheet}
           accessibilityRole="button"
-          accessibilityLabel="Start your day"
+          accessibilityLabel="Add task"
           className="w-[58px] h-[58px] -mt-8 rounded-full active:scale-90"
           style={{
             shadowColor: C.brand500,

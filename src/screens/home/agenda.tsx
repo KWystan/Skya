@@ -14,7 +14,7 @@ import { Checkbox } from '@/components/checkbox';
 import { Icon } from '@/components/icon';
 
 export function Agenda() {
-  const { selected, selectedK, covering, notes, toggleNoteDone, openEditTask, catStyle, dayNameFor } = useAppState();
+  const { selected, selectedK, covering, notes, toggleNoteDone, openEditTask, catStyle } = useAppState();
 
   const items = useMemo(
     () => covering(selectedK).sort((a, b) => (a.start < b.start ? -1 : 1)),
@@ -25,20 +25,12 @@ export function Agenda() {
     [notes, selected],
   );
 
-  const dayName = dayNameFor(selectedK);
-
   return (
     <View className="mt-3 bg-white rounded-3xl shadow-sm p-4">
       <View className="mb-3">
         <Text className="text-[15px] font-extrabold text-slate-800">
           {longWeekday(selected)}, {MONTHS[selected.getMonth()]} {selected.getDate()}
         </Text>
-        {dayName && (
-          <View className="flex-row items-center gap-1 mt-0.5">
-            <Icon name="sun" size={12} color={C.brand500} strokeWidth={2.6} />
-            <Text numberOfLines={1} className="text-[11px] font-bold text-brand-500 shrink">{dayName}</Text>
-          </View>
-        )}
       </View>
 
       <View className="gap-2">

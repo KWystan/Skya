@@ -1,9 +1,9 @@
 /**
- * "Add task" bottom sheet (RN Modal, slide-up). Title, category dropdown
- * (base + user-created + "＋ Create New"), start/end date rows opening the
- * calendar picker, then flat rows for reminder, time, repeat, priority,
- * submitted through `addTask`. Editing lives on the full-screen `/edit-task`
- * page instead.
+ * "Add task" full-screen modal (RN Modal, slides up over the whole screen).
+ * Title, category dropdown (base + user-created + "＋ Create New"), start/end
+ * date rows opening the calendar picker, then flat rows for reminder, time,
+ * repeat, priority, submitted through `addTask`. Editing lives on the
+ * full-screen `/edit-task` page instead.
  */
 import {
   KeyboardAvoidingView,
@@ -14,7 +14,6 @@ import {
   Switch,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { useEffect, useState } from 'react';
@@ -36,7 +35,6 @@ const DIVIDER = 'h-px bg-brand-200/30';
 export function TaskSheet() {
   const { sheetOpen, selected, addTask, closeSheet, showToast } = useAppState();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
 
   const [title, setTitle] = useState('');
   const [cat, setCat] = useState<string>('work');
@@ -81,38 +79,30 @@ export function TaskSheet() {
   return (
     <Modal
       visible={sheetOpen}
-      transparent
       animationType="slide"
       onRequestClose={closeSheet}
       statusBarTranslucent
     >
-      <View className="flex-1 justify-end bg-black/40">
-        <Pressable className="absolute inset-0" onPress={closeSheet} accessibilityLabel="Close" />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View
-            className="bg-white rounded-t-[28px] px-5 shadow-2xl"
-            style={{ maxHeight: height * 0.9, paddingBottom: 16 + insets.bottom }}
-          >
-            <View className="items-center pt-3 pb-1">
-              <View className="w-10 h-1 rounded-full bg-brand-200" />
-            </View>
-            <View className="flex-row items-center justify-between mt-3 mb-4">
-              <Text className="text-[17px] font-extrabold text-slate-800">New task</Text>
-              <Pressable
-                onPress={closeSheet}
-                accessibilityRole="button"
-                accessibilityLabel="Close"
-                className="w-8 h-8 rounded-full bg-brand-50 items-center justify-center active:scale-90"
-              >
-                <Icon name="close" size={15} color={C.brand900} strokeWidth={2.6} />
-              </Pressable>
-            </View>
-
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              style={{ flexShrink: 1 }}
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
+        <View className="flex-1 bg-white" style={{ paddingTop: insets.top }}>
+          {/* Header */}
+          <View className="flex-row items-center justify-between px-4 pt-2 pb-2">
+            <Text className="text-[18px] font-extrabold text-slate-800">New task</Text>
+            <Pressable
+              onPress={closeSheet}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              className="w-9 h-9 items-center justify-center active:opacity-70"
             >
+              <Icon name="close" size={22} color={C.slate400} strokeWidth={2.4} />
+            </Pressable>
+          </View>
+
+          <ScrollView
+            contentContainerClassName="px-4 pb-6"
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
               <TextInput
                 value={title}
                 onChangeText={setTitle}
@@ -272,20 +262,23 @@ export function TaskSheet() {
                 </View>
               </View>
 
-              <Pressable
-                onPress={submit}
-                accessibilityRole="button"
-                accessibilityLabel="Add task"
-                className="mt-5 rounded-2xl overflow-hidden active:opacity-90"
-              >
-                <Gradient colors={[C.brand500, C.brand900]} className="py-3.5 rounded-2xl items-center shadow-md">
-                  <Text className="text-white text-[15px] font-extrabold">Add task</Text>
-                </Gradient>
-              </Pressable>
-            </ScrollView>
+          </ScrollView>
+
+          {/* Footer */}
+          <View className="px-4 pt-2" style={{ paddingBottom: 12 + insets.bottom }}>
+            <Pressable
+              onPress={submit}
+              accessibilityRole="button"
+              accessibilityLabel="Add task"
+              className="rounded-2xl overflow-hidden active:scale-[.98]"
+            >
+              <Gradient colors={[C.brand500, C.brand900]} className="py-3.5 items-center">
+                <Text className="text-white text-[15px] font-extrabold">Add task</Text>
+              </Gradient>
+            </Pressable>
           </View>
-        </KeyboardAvoidingView>
-      </View>
+        </View>
+      </KeyboardAvoidingView>
 
       <DatePickerModal
         visible={showStart}

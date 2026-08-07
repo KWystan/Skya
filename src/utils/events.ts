@@ -281,55 +281,6 @@ export interface TaskTemplate {
   time: string | null;
 }
 
-/* ── Day plans (Start Your Day) ─────────────────────────────── */
-
-/**
- * A single time block in a named day plan. `start` uses the same 24h `"HH:MM"`
- * convention as `Task.time`; `durationMin` drives the timeline card height and
- * the running planned-hours total.
- */
-export interface DayTimeBlock {
-  id: string;
-  /** 24h "HH:MM" start time */
-  start: string;
-  /** Duration in minutes (15m … multi-hour). */
-  durationMin: number;
-  title: string;
-  cat: string;
-  notes: string;
-}
-
-/**
- * A named day plan, persisted in AppState and tied to one calendar date key.
- * Acts as the reusable template for the day: saving it expands each block into
- * a discrete single-day task carrying `time: block.start`.
- */
-export interface DayPlan {
-  /** YYYY-MM-DD */
-  k: string;
-  /** User-chosen day name, e.g. "Monday Focus". */
-  name: string;
-  blocks: DayTimeBlock[];
-}
-
-/** Preset durations for the block form's chip selector. */
-export const DURATION_OPTIONS: { label: string; minutes: number }[] = [
-  { label: '15m', minutes: 15 },
-  { label: '30m', minutes: 30 },
-  { label: '45m', minutes: 45 },
-  { label: '1h', minutes: 60 },
-  { label: '2h', minutes: 120 },
-];
-
-/** "45m" / "1h" / "1h 30m" / "3h" label for a minute count. */
-export function fmtDuration(min: number): string {
-  const safe = Math.max(0, Math.round(min));
-  if (safe < 60) return `${safe}m`;
-  const h = Math.floor(safe / 60);
-  const m = safe % 60;
-  return m > 0 ? `${h}h ${m}m` : `${h}h`;
-}
-
 export const NOTE_EMOJIS = ['☀️', '🧘', '💧', '📚', '🏃', '🌿', '💊', '🎯'];
 
 /** Emojis a template can use — task-flavored superset of the note emojis. */
