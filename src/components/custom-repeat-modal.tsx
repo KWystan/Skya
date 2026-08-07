@@ -1,0 +1,143 @@
+/**
+ * Custom recurrence dialog: a "repeat every" stepper plus multi-select
+ * day-of-week circles (shown Sunday-first like the spec). Commits a
+ * `freq: 'custom'` rule with the chosen interval and days.
+ */
+import { Modal, Pressable, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { C } from '@/utils/colors';
+import { Icon } from './icon';
+import type { RepeatRule } from '@/utils/events';
+
+/** Display order — Sunday first, like the spec's `S M T W T F S`. */
+const DISPLAY_DOW: { dow: number; label: string }[] = [
+  { dow: 6, label: 'S' },
+  { dow: 0, label: 'M' },
+  { dow: 1, label: 'T' },
+  { dow: 2, label: 'W' },
+  { dow: 3, label: 'T' },
+  { dow: 4, label: 'F' },
+  { dow: 5, label: 'S' },
+];
+
+const MIN_EVERY = 1;
+const MAX_EVERY = 30;
+
+export function CustomRepeatModal({
+  visible,
+  initial,
+  onCancel,
+  onDone,
+}: {
+  visible: boolean;
+  initial: RepeatRule;
+  onCancel(): void;
+  onDone(rule: RepeatRule): void;
+}) {
+  const [every, setEvery] = useState(1);
+  const [days, setDays] = useState<number[]>([]);
+
+  useEffect(() => {
+    if (!visible) return;
+    setEvery(Math.min(MAX_EVERY, Math.max(MIN_EVERY, initial.every || 1)));
+    setDays(initial.freq === 'custom' ? [...initial.days] : []);
+  }, [visible, initial]);
+
+  const toggleDay = (dow: number) => {
+    setDays((prev) => (prev.includes(dow) ? prev.filter((d) => d !== dow) : [...prev, dow]));
+  };
+
+  const done = () => {
+    if (days.length === 0) return;
+    onDone({ freq: 'custom', every, days: [...days] });
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onCancel}
+      statusBarTranslucent
+    >
+      <View className="flex-1 items-center justify-center bg-black/40 px-6">
+        <Pressable className="absolute inset-0" onPress={onCancel} accessibilityLabel="Close" />
+
+        <View className="w-full max-w-sm bg-white rounded-3xl border border-brand-200/60 shadow-sm px-5 py-5">
+          <Text className="text-[17px] font-extrabold text-slate-800 text-center mb-4">Custom repeat</Text>
+
+          {/* Repeat every N */}
+          <View className="flex-row items-center justify-center gap-5">
+            <Pressable
+              onPress={() => setEvery((e) => Math.max(MIN_EVERY, e - 1))}
+              accessibilityRole="button"
+              accessibilityLabel="Decrease interval"
+              className="w-10 h-10 rounded-full bg-brand-50 items-center justify-center active:scale-90"
+            >
+              <Icon name="minus" size={16} color={C.brand900} strokeWidth={3} />
+            </Pressable>
+            <View className="items-center w-24">
+              <Text className="text-[28px] font-extrabold text-slate-800">{every}</Text>
+              <Text className="text-[11px] font-bold text-slate-400">Repeat every day</Text>
+            </View>
+            <Pressable
+              onPress={() => setEvery((e) => Math.min(MAX_EVERY, e + 1))}
+              accessibilityRole="button"
+              accessibilityLabel="Increase interval"
+              className="w-10 h-10 rounded-full bg-brand-50 items-center justify-center active:scale-90"
+            >
+              <Icon name="plus" size={16} color={C.brand900} strokeWidth={3} />
+            </Pressable>
+          </View>
+
+          {/* Day-of-week circles */}
+          <Text className="text-[11px] font-bold text-slate-400 uppercase tracking-wide text-center mt-5 mb-3">
+            Repeat on
+          </Text>
+          <View className="flex-row justify-between">
+            {DISPLAY_DOW.map(({ dow, label }) => {
+              const on = days.includes(dow);
+              return (
+                <Pressable
+                  key={`${dow}-${label}`}
+                  onPress={() => toggleDay(dow)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  className={`w-10 h-10 rounded-full items-center justify-center ${
+                    on ? 'bg-brand-500' : 'bg-brand-50 border border-brand-200'
+                  }`}
+                >
+                  <Text className={`text-[14px] font-extrabold ${on ? 'text-white' : 'text-slate-600'}`}>
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {days.length === 0 && (
+            <Text className="text-[11px] font-semibold text-amber-500 text-center mt-2">
+              Pick at least one day
+            </Text>
+          )}
+
+          {/* Actions */}
+          <View className="flex-row items-center justify-end mt-5">
+            <Pressable onPress={onCancel} accessibilityRole="button" className="px-4 py-2 rounded-full active:opacity-70">
+              <Text className="text-[13px] font-bold text-slate-400">Cancel</Text>
+            </Pressable>
+            <Pressable
+              onPress={done}
+              accessibilityRole="button"
+              className={`bg-brand-500 px-5 py-2 rounded-full shadow-sm active:opacity-80 ${
+                days.length === 0 ? 'opacity-40' : ''
+              }`}
+            >
+              <Text className="text-[13px] font-extrabold text-white">Done</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
