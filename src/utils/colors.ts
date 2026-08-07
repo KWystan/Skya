@@ -24,4 +24,5 @@ export const C = {
   // Semantic
   emerald400: '#34D399',
   amber500: '#F59E0B',
+  rose500: '#F43F5E',
 } as const;

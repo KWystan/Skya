@@ -21,6 +21,7 @@ export type IconName =
   | 'repeat'
   | 'trash'
   | 'close'
+  | 'copy'
   | 'briefcase'
   | 'heart'
   | 'graduation-cap'
@@ -115,6 +116,12 @@ const PATHS: Record<IconName, ReactNode> = {
       <Path d="m6 6 12 12" />
     </>
   ),
+  copy: (
+    <>
+      <Rect x={9} y={9} width={13} height={13} rx={2} ry={2} />
+      <Path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </>
+  ),
   briefcase: (
     <>
       <Rect x={2} y={7} width={20} height={14} rx={2} />
@@ -203,5 +210,6 @@ const FILLED_PATHS: Partial<Record<IconName, ReactNode>> = {
     </>
   ),
   bell: <Path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" />,
+  check: <Path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />,
   user: <Path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />,
 };

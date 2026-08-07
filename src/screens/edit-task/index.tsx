@@ -1,6 +1,7 @@
 /**
- * "Edit task" full-screen page: header with back chevron + title/date/repeat
- * badge, flat form rows, and a footer with a delete link + gradient save.
+ * "Edit task" full-screen page: header with back chevron, title/date, and three
+ * quick actions (mark done / duplicate / delete) wired straight into the CRUD
+ * functions, flat form rows, and a single gradient save in the footer.
  * Replaces the old bottom-sheet edit flow — the TaskSheet modal is now add-only.
  */
 import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
@@ -53,7 +54,7 @@ export function EditTaskScreen() {
 }
 
 function EditForm({ task }: { task: Task }) {
-  const { editTask, deleteTask, showToast } = useAppState();
+  const { editTask, deleteTask, toggleTask, addTask, showToast } = useAppState();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const savingRef = useRef(false);
@@ -65,6 +66,9 @@ function EditForm({ task }: { task: Task }) {
   const [reminder, setReminder] = useState(task.reminder ?? false);
   const [time, setTime] = useState<string | null>(task.time ?? null);
   const [repeat, setRepeat] = useState<RepeatRule>(task.repeat ?? NO_REPEAT);
+  // Local mirror of done so the header check stays live after a toggle (the
+  // provider's editingTask object doesn't re-render from toggleTask).
+  const [done, setDone] = useState(task.done);
   const [showStart, setShowStart] = useState(false);
   const [showTime, setShowTime] = useState(false);
   const [showRepeat, setShowRepeat] = useState(false);
@@ -97,10 +101,35 @@ function EditForm({ task }: { task: Task }) {
     showToast('Task removed 🗑');
   };
 
+  const handleToggleDone = () => {
+    toggleTask(task.id);
+    setDone((d) => !d);
+    showToast(done ? 'Marked not done' : 'Marked done ✓');
+  };
+
+  const handleDuplicate = () => {
+    // A fresh copy of the current form values — addTask navigates the view to
+    // the copy's date, which is the same date here, so nothing jumps.
+    if (
+      addTask({
+        title,
+        cat,
+        start: keyOf(start),
+        end: keyOf(start),
+        priority,
+        time,
+        reminder,
+        repeat,
+      })
+    ) {
+      showToast('Task duplicated ✓');
+    }
+  };
+
   return (
     <View className="flex-1">
-      {/* Header: back, title + date, repeat badge */}
-      <View className="flex-row items-center gap-3 px-4 pt-3 pb-2">
+      {/* Header: back, title + date, quick actions (done / duplicate / delete) */}
+      <View className="flex-row items-center px-4 pt-3 pb-2">
         <Pressable
           onPress={() => router.back()}
           className="w-9 h-9 items-center justify-center active:opacity-70"
@@ -109,17 +138,36 @@ function EditForm({ task }: { task: Task }) {
         >
           <Icon name="chevron-left" size={24} color={C.slate700} strokeWidth={2.6} />
         </Pressable>
-        <View className="flex-1 min-w-0">
+        <View className="flex-1 min-w-0 px-2">
           <Text className="text-[18px] font-extrabold text-slate-800" numberOfLines={1}>
             Edit task
           </Text>
           <Text className="text-xs font-semibold text-slate-400">{formatDateLabel(keyOf(start))}</Text>
         </View>
-        <View className="bg-brand-50 rounded-full px-3 py-1.5 max-w-[45%]">
-          <Text className="text-xs font-extrabold text-brand-900" numberOfLines={1}>
-            {repeatLabelRule(repeat)}
-          </Text>
-        </View>
+        <Pressable
+          onPress={handleToggleDone}
+          className="w-9 h-9 items-center justify-center active:opacity-70"
+          accessibilityRole="button"
+          accessibilityLabel={done ? 'Mark task as not done' : 'Mark task as done'}
+        >
+          <Icon name="check" size={20} color={done ? C.brand500 : C.slate400} strokeWidth={2.4} filled={done} />
+        </Pressable>
+        <Pressable
+          onPress={handleDuplicate}
+          className="w-9 h-9 items-center justify-center active:opacity-70"
+          accessibilityRole="button"
+          accessibilityLabel="Duplicate task"
+        >
+          <Icon name="copy" size={19} color={C.slate600} strokeWidth={2.2} />
+        </Pressable>
+        <Pressable
+          onPress={handleDelete}
+          className="w-9 h-9 items-center justify-center active:opacity-70"
+          accessibilityRole="button"
+          accessibilityLabel="Delete task"
+        >
+          <Icon name="trash" size={19} color={C.rose500} strokeWidth={2.2} />
+        </Pressable>
       </View>
 
       <ScrollView
@@ -249,16 +297,8 @@ function EditForm({ task }: { task: Task }) {
         </View>
       </ScrollView>
 
-      {/* Footer: delete link + gradient save (mirrors the plan step's footer) */}
-      <View className="px-4 pt-2 gap-2" style={{ paddingBottom: insets.bottom + 8 }}>
-        <Pressable
-          onPress={handleDelete}
-          className="items-center py-2 active:opacity-70"
-          accessibilityRole="button"
-          accessibilityLabel="Delete task"
-        >
-          <Text className="text-[13px] font-bold text-rose-500">Delete task</Text>
-        </Pressable>
+      {/* Footer: gradient save (delete lives in the header now) */}
+      <View className="px-4 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
         <Pressable
           onPress={submit}
           className="rounded-2xl overflow-hidden active:scale-[.98]"
