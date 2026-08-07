@@ -1,9 +1,9 @@
 /**
  * "Add task" bottom sheet (RN Modal, slide-up). Title, category dropdown
  * (base + user-created + "＋ Create New"), start/end date rows opening the
- * calendar picker, a collapsible "More options" drawer (reminder, time, repeat,
- * priority), submitted through `addTask`. Editing lives on the full-screen
- * `/edit-task` page instead.
+ * calendar picker, then flat rows for reminder, time, repeat, priority,
+ * submitted through `addTask`. Editing lives on the full-screen `/edit-task`
+ * page instead.
  */
 import {
   KeyboardAvoidingView,
@@ -46,7 +46,6 @@ export function TaskSheet() {
   const [priority, setPriority] = useState<Priority>('normal');
   const [showStart, setShowStart] = useState(false);
   const [showEnd, setShowEnd] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [reminder, setReminder] = useState(false);
   const [time, setTime] = useState<string | null>(null);
   const [showTime, setShowTime] = useState(false);
@@ -69,7 +68,6 @@ export function TaskSheet() {
     setShowEnd(false);
     setShowTime(false);
     setShowRepeat(false);
-    setMoreOpen(false);
   }, [sheetOpen, selected]);
 
   const submit = () => {
@@ -185,110 +183,94 @@ export function TaskSheet() {
                 </>
               )}
 
-              {/* ── More options drawer ── */}
-              <Pressable
-                onPress={() => setMoreOpen((v) => !v)}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: moreOpen }}
-                className="flex-row items-center justify-between mt-5"
-              >
-                <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500">More options</Text>
-                <View className={moreOpen ? 'rotate-180' : ''}>
-                  <Icon name="chevron-down" size={14} color={C.slate400} />
+              {/* ── Reminder / time / repeat / priority ── */}
+              <View className={DIVIDER} />
+              {/* Reminder */}
+              <View className="flex-row items-center gap-3 py-3">
+                <View className="w-7 items-center justify-center">
+                  <Icon name="bell" size={17} color={C.slate400} />
                 </View>
+                <View className="flex-1 pr-1">
+                  <Text className="text-[15px] font-medium text-slate-800">Reminder</Text>
+                  <Text className="text-[12px] font-normal text-slate-400 mt-0.5">
+                    {reminder ? 'Remind me on the day' : 'Off'}
+                  </Text>
+                </View>
+                <Switch
+                  value={reminder}
+                  onValueChange={setReminder}
+                  trackColor={{ false: C.brand50, true: C.brand200 }}
+                  thumbColor={reminder ? C.brand500 : C.white}
+                />
+              </View>
+
+              <View className={DIVIDER} />
+              {/* Time */}
+              <Pressable
+                onPress={() => setShowTime(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Set a time"
+                className="flex-row items-center gap-3 py-3 active:opacity-80"
+              >
+                <View className="w-7 items-center justify-center">
+                  <Icon name="clock" size={17} color={C.slate400} />
+                </View>
+                <Text className="flex-1 text-[15px] font-medium text-slate-800">Time</Text>
+                <Text className={`text-[13px] font-bold ${time ? 'text-brand-900' : 'text-slate-400'}`}>
+                  {time ?? 'Set'}
+                </Text>
+                <Icon name="chevron-right" size={15} color={C.slate300} />
               </Pressable>
 
-              {moreOpen && (
-                <View>
-                  <View className={DIVIDER} />
-                  {/* Reminder */}
-                  <View className="flex-row items-center gap-3 py-3">
-                    <View className="w-7 items-center justify-center">
-                      <Icon name="bell" size={17} color={C.slate400} />
-                    </View>
-                    <View className="flex-1 pr-1">
-                      <Text className="text-[15px] font-medium text-slate-800">Reminder</Text>
-                      <Text className="text-[12px] font-normal text-slate-400 mt-0.5">
-                        {reminder ? 'Remind me on the day' : 'Off'}
-                      </Text>
-                    </View>
-                    <Switch
-                      value={reminder}
-                      onValueChange={setReminder}
-                      trackColor={{ false: C.brand50, true: C.brand200 }}
-                      thumbColor={reminder ? C.brand500 : C.white}
-                    />
-                  </View>
-
-                  <View className={DIVIDER} />
-                  {/* Time */}
-                  <Pressable
-                    onPress={() => setShowTime(true)}
-                    accessibilityRole="button"
-                    accessibilityLabel="Set a time"
-                    className="flex-row items-center gap-3 py-3 active:opacity-80"
-                  >
-                    <View className="w-7 items-center justify-center">
-                      <Icon name="clock" size={17} color={C.slate400} />
-                    </View>
-                    <Text className="flex-1 text-[15px] font-medium text-slate-800">Time</Text>
-                    <Text className={`text-[13px] font-bold ${time ? 'text-brand-900' : 'text-slate-400'}`}>
-                      {time ?? 'Set'}
-                    </Text>
-                    <Icon name="chevron-right" size={15} color={C.slate300} />
-                  </Pressable>
-
-                  <View className={DIVIDER} />
-                  {/* Repeat */}
-                  <Pressable
-                    onPress={() => setShowRepeat(true)}
-                    accessibilityRole="button"
-                    accessibilityLabel="Choose a repeat"
-                    className="flex-row items-center gap-3 py-3 active:opacity-80"
-                  >
-                    <View className="w-7 items-center justify-center">
-                      <Icon name="repeat" size={17} color={C.slate400} />
-                    </View>
-                    <Text className="flex-1 text-[15px] font-medium text-slate-800">Repeat</Text>
-                    <Text
-                      className={`text-[13px] font-bold text-right ${repeat.freq !== 'none' ? 'text-brand-900' : 'text-slate-400'}`}
-                      numberOfLines={1}
-                    >
-                      {repeatLabelRule(repeat)}
-                    </Text>
-                    <Icon name="chevron-right" size={15} color={C.slate300} />
-                  </Pressable>
-
-                  <View className={DIVIDER} />
-                  {/* Priority */}
-                  <View className="py-3">
-                    <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mb-2">
-                      Priority
-                    </Text>
-                    <View className="flex-row flex-wrap gap-2">
-                      {PRIORITIES.map((id) => {
-                        const on = priority === id;
-                        return (
-                          <Pressable
-                            key={id}
-                            onPress={() => setPriority(id)}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: on }}
-                            className={`flex-row items-center gap-1 px-3 py-1.5 rounded-full ${
-                              on ? 'bg-brand-500' : 'bg-brand-50'
-                            }`}
-                          >
-                            <Icon name={PRIORITY_META[id].icon} size={12} color={on ? C.white : C.slate600} strokeWidth={2.4} />
-                            <Text className={`text-[13px] font-bold ${on ? 'text-white' : 'text-slate-500'}`}>
-                              {PRIORITY_META[id].label}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
+              <View className={DIVIDER} />
+              {/* Repeat */}
+              <Pressable
+                onPress={() => setShowRepeat(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Choose a repeat"
+                className="flex-row items-center gap-3 py-3 active:opacity-80"
+              >
+                <View className="w-7 items-center justify-center">
+                  <Icon name="repeat" size={17} color={C.slate400} />
                 </View>
-              )}
+                <Text className="flex-1 text-[15px] font-medium text-slate-800">Repeat</Text>
+                <Text
+                  className={`text-[13px] font-bold text-right ${repeat.freq !== 'none' ? 'text-brand-900' : 'text-slate-400'}`}
+                  numberOfLines={1}
+                >
+                  {repeatLabelRule(repeat)}
+                </Text>
+                <Icon name="chevron-right" size={15} color={C.slate300} />
+              </Pressable>
+
+              <View className={DIVIDER} />
+              {/* Priority */}
+              <View className="py-3">
+                <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mb-2">
+                  Priority
+                </Text>
+                <View className="flex-row flex-wrap gap-2">
+                  {PRIORITIES.map((id) => {
+                    const on = priority === id;
+                    return (
+                      <Pressable
+                        key={id}
+                        onPress={() => setPriority(id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: on }}
+                        className={`flex-row items-center gap-1 px-3 py-1.5 rounded-full ${
+                          on ? 'bg-brand-500' : 'bg-brand-50'
+                        }`}
+                      >
+                        <Icon name={PRIORITY_META[id].icon} size={12} color={on ? C.white : C.slate600} strokeWidth={2.4} />
+                        <Text className={`text-[13px] font-bold ${on ? 'text-white' : 'text-slate-500'}`}>
+                          {PRIORITY_META[id].label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
 
               <Pressable
                 onPress={submit}
