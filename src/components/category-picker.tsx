@@ -95,7 +95,7 @@ export function CategoryPicker({
                   maxLength={120}
                   autoFocus
                   returnKeyType="done"
-                  className="flex-1 bg-brand-50 border-2 border-brand-500 rounded-xl px-3.5 py-2 text-[13px] font-bold text-slate-800"
+                  className="flex-1 bg-brand-50 rounded-xl px-3.5 py-2 text-[13px] font-bold text-slate-800"
                 />
                 <Pressable
                   onPress={create}

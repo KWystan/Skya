@@ -85,8 +85,9 @@ function NameStep() {
         maxLength={120}
         autoFocus
         accessibilityLabel="Day name"
-        className="mt-8 bg-white border border-brand-200 rounded-2xl px-4 py-3.5 text-[16px] font-bold text-slate-800"
+        className="mt-8 text-[16px] font-bold text-slate-800 px-1 py-3"
       />
+      <View className="h-px bg-brand-200/30 mx-1" />
 
       <Pressable
         onPress={plannerGoPlan}
@@ -289,16 +290,16 @@ function BlockForm() {
   const isEditing = d.editingId !== null;
 
   return (
-    <View className="bg-brand-50/60 rounded-2xl border border-brand-200/60 p-3.5 gap-3">
+    <View className="bg-brand-50/60 rounded-2xl p-3.5 gap-3">
       {/* Start time */}
       <Pressable
         onPress={() => setShowTime(true)}
-        className="flex-row items-center justify-between bg-white border border-brand-200 rounded-2xl px-4 py-3 active:opacity-80"
+        className="flex-row items-center justify-between px-1 py-1 active:opacity-80"
         accessibilityRole="button"
         accessibilityLabel="Start time"
       >
         <View className="flex-row items-center gap-2">
-          <View className="w-8 h-8 rounded-lg bg-brand-50 items-center justify-center">
+          <View className="w-8 h-8 rounded-lg bg-white items-center justify-center">
             <Icon name="clock" size={16} color={C.brand500} strokeWidth={2.4} />
           </View>
           <View>
@@ -322,7 +323,7 @@ function BlockForm() {
                 accessibilityRole="button"
                 accessibilityLabel={o.label}
                 accessibilityState={{ selected: on }}
-                className={`px-3 py-1.5 rounded-full ${on ? 'bg-brand-500' : 'bg-white border border-brand-200'}`}
+                className={`px-3 py-1.5 rounded-full ${on ? 'bg-brand-500' : 'bg-white'}`}
               >
                 <Text className={`text-[12px] font-extrabold ${on ? 'text-white' : 'text-slate-600'}`}>
                   {o.label}
@@ -335,7 +336,7 @@ function BlockForm() {
             accessibilityRole="button"
             accessibilityLabel="Custom duration"
             accessibilityState={{ selected: d.customDuration }}
-            className={`px-3 py-1.5 rounded-full ${d.customDuration ? 'bg-brand-500' : 'bg-white border border-brand-200'}`}
+            className={`px-3 py-1.5 rounded-full ${d.customDuration ? 'bg-brand-500' : 'bg-white'}`}
           >
             <Text className={`text-[12px] font-extrabold ${d.customDuration ? 'text-white' : 'text-slate-600'}`}>
               Custom
@@ -344,7 +345,7 @@ function BlockForm() {
         </View>
 
         {d.customDuration && (
-          <View className="flex-row items-center justify-between mt-2 bg-white border border-brand-200 rounded-2xl px-3 py-2">
+          <View className="flex-row items-center justify-between mt-2 bg-white rounded-2xl px-3 py-2">
             <Pressable
               onPress={() => plannerSetDraft({ durationMin: Math.max(MIN_CUSTOM_MIN, d.durationMin - 15) })}
               className="w-9 h-9 items-center justify-center active:opacity-70"
@@ -374,8 +375,9 @@ function BlockForm() {
         placeholderTextColor={C.slate400}
         maxLength={120}
         accessibilityLabel="Activity title"
-        className="bg-white border border-brand-200 rounded-2xl px-4 py-3 text-[14px] font-bold text-slate-800"
+        className="text-[14px] font-bold text-slate-800 px-1 py-3"
       />
+      <View className="h-px bg-brand-200/30" />
 
       {/* Category chips (base + custom, same data as task-sheet) */}
       <View>
@@ -391,11 +393,11 @@ function BlockForm() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
                 className={`flex-row items-center gap-1.5 px-3 py-1.5 rounded-full ${
-                  on ? `border-2 ${style.ring}` : 'bg-white border border-brand-200'
+                  on ? 'bg-brand-500' : 'bg-white'
                 }`}
               >
                 <View className={`w-2 h-2 rounded-full ${style.dot}`} />
-                <Text className={`text-[12px] font-bold ${on ? 'text-slate-800' : 'text-slate-600'}`}>
+                <Text className={`text-[12px] font-bold ${on ? 'text-white' : 'text-slate-600'}`}>
                   {c.label}
                 </Text>
               </Pressable>
@@ -429,7 +431,7 @@ function BlockForm() {
           numberOfLines={3}
           textAlignVertical="top"
           accessibilityLabel="Notes"
-          className="bg-white border border-brand-200 rounded-2xl px-4 py-3 text-[13px] font-medium text-slate-700 min-h-[72px]"
+          className="text-[13px] font-medium text-slate-700 px-1 py-2 min-h-[72px]"
         />
       )}
 

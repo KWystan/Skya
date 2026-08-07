@@ -93,7 +93,7 @@ export function TimePickerModal({
                   keyboardType="number-pad"
                   maxLength={5}
                   selectTextOnFocus
-                  className="bg-white border border-brand-200 rounded-2xl px-4 py-2 text-[26px] font-extrabold text-slate-800 text-center"
+                  className="bg-brand-50 rounded-2xl px-4 py-2 text-[26px] font-extrabold text-slate-800 text-center"
                 />
                 <View className="gap-1.5">
                   {(['AM', 'PM'] as const).map((m) => (
