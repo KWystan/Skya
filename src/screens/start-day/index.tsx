@@ -220,7 +220,7 @@ function BlockCard({ block, index, count }: { block: DayTimeBlock; index: number
         </View>
 
         {/* reorder */}
-        <View className="items-center gap-1">
+        <View className="items-center gap-1.5">
           <IconBtn
             name="chevron-up"
             label="Move up"
@@ -236,7 +236,7 @@ function BlockCard({ block, index, count }: { block: DayTimeBlock; index: number
         </View>
 
         {/* edit / delete */}
-        <View className="items-center gap-1">
+        <View className="items-center gap-1.5">
           <IconBtn name="edit" label="Edit block" onPress={() => plannerBeginBlock(block)} />
           <IconBtn name="trash" label="Delete block" onPress={() => plannerRemoveBlock(block.id)} />
         </View>
@@ -260,7 +260,7 @@ function IconBtn({
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      className={`w-7 h-7 items-center justify-center rounded-full active:bg-brand-50 ${disabled ? 'opacity-30' : ''}`}
+      className={`w-9 h-9 items-center justify-center rounded-full active:bg-brand-50 ${disabled ? 'opacity-30' : ''}`}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
@@ -309,6 +309,7 @@ function BlockForm() {
                 onPress={() => plannerSetDraft({ durationMin: o.minutes, customDuration: false })}
                 accessibilityRole="button"
                 accessibilityLabel={o.label}
+                accessibilityState={{ selected: on }}
                 className={`px-3 py-1.5 rounded-full ${on ? 'bg-brand-500' : 'bg-white border border-brand-200'}`}
               >
                 <Text className={`text-[12px] font-extrabold ${on ? 'text-white' : 'text-slate-600'}`}>
@@ -321,6 +322,7 @@ function BlockForm() {
             onPress={() => plannerSetDraft({ customDuration: true })}
             accessibilityRole="button"
             accessibilityLabel="Custom duration"
+            accessibilityState={{ selected: d.customDuration }}
             className={`px-3 py-1.5 rounded-full ${d.customDuration ? 'bg-brand-500' : 'bg-white border border-brand-200'}`}
           >
             <Text className={`text-[12px] font-extrabold ${d.customDuration ? 'text-white' : 'text-slate-600'}`}>
@@ -396,6 +398,7 @@ function BlockForm() {
         className="flex-row items-center justify-between py-0.5"
         accessibilityRole="button"
         accessibilityLabel="Notes"
+        accessibilityState={{ expanded: d.notesOpen }}
       >
         <View className="flex-row items-center gap-2">
           <Icon name="edit" size={14} color={C.slate400} strokeWidth={2.4} />
@@ -409,6 +412,7 @@ function BlockForm() {
           onChangeText={(n) => plannerSetDraft({ notes: n })}
           placeholder="Optional details…"
           placeholderTextColor={C.slate400}
+          maxLength={120}
           multiline
           numberOfLines={3}
           textAlignVertical="top"

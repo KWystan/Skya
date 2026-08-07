@@ -22,12 +22,15 @@ import {
   BASE_CAT_STYLE,
   CUSTOM_CAT_TONES,
   DEFAULT_CAT_STYLE,
+  DURATION_OPTIONS,
   NO_REPEAT,
   TONE_STYLE,
   occursOn,
   type CategoryOption,
   type CatStyle,
   type CustomCategory,
+  type DayPlan,
+  type DayTimeBlock,
   type Note,
   type Priority,
   type RepeatRule,
@@ -64,6 +67,37 @@ export interface AddTemplateInput {
   time: string | null;
 }
 
+/** Working draft of a time block in the "Start Your Day" block form. */
+export interface PlannerBlockDraft {
+  /** Block id when editing an existing block; null when creating a new one. */
+  editingId: string | null;
+  /** 24h "HH:MM" start time. */
+  start: string;
+  /** Duration in minutes. */
+  durationMin: number;
+  /** True when the "Custom" duration chip is active. */
+  customDuration: boolean;
+  title: string;
+  cat: string;
+  notes: string;
+  /** Whether the expandable notes field is visible. */
+  notesOpen: boolean;
+}
+
+/** Full planner UI state for the `/start-day` route. */
+export interface PlannerState {
+  /** YYYY-MM-DD of the day being planned. */
+  k: string;
+  /** Day-name draft (becomes metadata on the saved day plan). */
+  name: string;
+  /** Working list of time blocks, in display (timeline) order. */
+  blocks: DayTimeBlock[];
+  step: 'name' | 'plan';
+  /** Whether the add/edit block form is expanded. */
+  blockFormOpen: boolean;
+  draft: PlannerBlockDraft;
+}
+
 interface AppStateValue {
   /** Selected date (noon-anchored). */
   selected: Date;
@@ -91,6 +125,10 @@ interface AppStateValue {
   profile: ProfileSettings;
   /** Notification preferences (digest, reminders, quiet hours, lead time). */
   notifications: NotificationPrefs;
+  /** Saved named day plans (keyed by their `YYYY-MM-DD`). */
+  dayPlans: DayPlan[];
+  /** Working "Start Your Day" planner state (null when the planner is closed). */
+  planner: PlannerState | null;
 
   selectDate(k: string): void;
   changeMonth(delta: number): void;
@@ -119,11 +157,47 @@ interface AppStateValue {
   updateProfile(patch: Partial<ProfileSettings>): void;
   /** Merge a partial patch into the notification preferences. */
   updateNotifications(patch: Partial<NotificationPrefs>): void;
+  /** Day name saved for a date key, or null when that date has no plan. */
+  dayNameFor(k: string): string | null;
+  openPlanner(k: string): void;
+  closePlanner(): void;
+  plannerSetName(name: string): void;
+  /** Advance from the naming step to the planning step. */
+  plannerGoPlan(): void;
+  /** Return from the planning step to the naming step. */
+  plannerGoName(): void;
+  /** Open the block form (optionally pre-filled for editing). */
+  plannerBeginBlock(block?: DayTimeBlock): void;
+  plannerCancelBlock(): void;
+  plannerSetDraft(patch: Partial<PlannerBlockDraft>): void;
+  /** Commit the block form; returns whether a block was added/updated. */
+  plannerSaveBlock(): boolean;
+  plannerRemoveBlock(id: string): void;
+  /** Move a block up (-1) or down (+1) in the timeline. */
+  plannerMoveBlock(id: string, dir: -1 | 1): void;
+  /** Persist the day plan + sync its tasks; returns whether it saved. */
+  plannerSave(): boolean;
 }
 
 const AppStateContext = createContext<AppStateValue | null>(null);
 
 const MAX_TITLE = 120;
+
+const PLANNER_DEFAULT_START = '09:00';
+const PLANNER_DEFAULT_DURATION = 60;
+const PLANNER_DEFAULT_CAT = 'work';
+
+/** Fresh, empty block-form draft used when creating a new time block. */
+const freshDraft = (): PlannerBlockDraft => ({
+  editingId: null,
+  start: PLANNER_DEFAULT_START,
+  durationMin: PLANNER_DEFAULT_DURATION,
+  customDuration: false,
+  title: '',
+  cat: PLANNER_DEFAULT_CAT,
+  notes: '',
+  notesOpen: false,
+});
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const today = useMemo(() => {
@@ -140,6 +214,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [templates, setTemplates] = useState<TaskTemplate[]>([]);
   const [customCategories, setCustomCategories] = useState<CustomCategory[]>([]);
+  const [dayPlans, setDayPlans] = useState<DayPlan[]>([]);
+  const [planner, setPlanner] = useState<PlannerState | null>(null);
   const [profile, setProfile] = useState<ProfileSettings>(DEFAULT_PROFILE);
   const [notifications, setNotifications] = useState<NotificationPrefs>(DEFAULT_NOTIFICATIONS);
   const [toast, setToast] = useState<string | null>(null);
@@ -507,6 +583,171 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setNotifications((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  /* ── Start Your Day: day plans + planner UI state ── */
+
+  const dayNameFor = useCallback(
+    (k: string) => dayPlans.find((p) => p.k === k)?.name ?? null,
+    [dayPlans],
+  );
+
+  /**
+   * Open the planner for a date key. Seeds the working copy from an existing
+   * day plan (if any) so re-planning a day starts from its saved blocks.
+   */
+  const openPlanner = useCallback(
+    (k: string) => {
+      const existing = dayPlans.find((p) => p.k === k);
+      setPlanner({
+        k,
+        name: existing?.name ?? '',
+        blocks: existing ? existing.blocks.map((b) => ({ ...b })) : [],
+        step: 'name',
+        blockFormOpen: false,
+        draft: freshDraft(),
+      });
+    },
+    [dayPlans],
+  );
+
+  const closePlanner = useCallback(() => setPlanner(null), []);
+
+  const plannerSetName = useCallback((name: string) => {
+    setPlanner((prev) => (prev ? { ...prev, name } : prev));
+  }, []);
+
+  const plannerGoPlan = useCallback(() => {
+    setPlanner((prev) => (prev ? { ...prev, step: 'plan' } : prev));
+  }, []);
+
+  const plannerGoName = useCallback(() => {
+    setPlanner((prev) => (prev ? { ...prev, step: 'name' } : prev));
+  }, []);
+
+  const plannerBeginBlock = useCallback((block?: DayTimeBlock) => {
+    setPlanner((prev) => {
+      if (!prev) return prev;
+      if (block) {
+        return {
+          ...prev,
+          blockFormOpen: true,
+          draft: {
+            editingId: block.id,
+            start: block.start,
+            durationMin: block.durationMin,
+            customDuration: !DURATION_OPTIONS.some((o) => o.minutes === block.durationMin),
+            title: block.title,
+            cat: block.cat,
+            notes: block.notes,
+            notesOpen: block.notes.length > 0,
+          },
+        };
+      }
+      return { ...prev, blockFormOpen: true, draft: freshDraft() };
+    });
+  }, []);
+
+  const plannerCancelBlock = useCallback(() => {
+    setPlanner((prev) => (prev ? { ...prev, blockFormOpen: false, draft: freshDraft() } : prev));
+  }, []);
+
+  const plannerSetDraft = useCallback((patch: Partial<PlannerBlockDraft>) => {
+    setPlanner((prev) => (prev ? { ...prev, draft: { ...prev.draft, ...patch } } : prev));
+  }, []);
+
+  /**
+   * Commit the block form into the working timeline. New blocks are inserted
+   * in start-time order; editing an existing block updates it in place.
+   */
+  const plannerSaveBlock = useCallback((): boolean => {
+    if (!planner) return false;
+    const d = planner.draft;
+    const title = d.title.trim().slice(0, MAX_TITLE);
+    if (!title) {
+      showToast('Give the activity a name ✏️');
+      return false;
+    }
+    if (!d.durationMin || d.durationMin <= 0) {
+      showToast('Pick a duration ⏱️');
+      return false;
+    }
+    const block: DayTimeBlock = {
+      id: d.editingId ?? `b${uidRef.current++}-${Date.now()}`,
+      start: d.start,
+      durationMin: d.durationMin,
+      title,
+      cat: d.cat,
+      notes: d.notes.trim(),
+    };
+    setPlanner((prev) => {
+      if (!prev) return prev;
+      const blocks = d.editingId
+        ? prev.blocks.map((b) => (b.id === block.id ? block : b))
+        : [...prev.blocks, block].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+      return { ...prev, blocks, blockFormOpen: false, draft: freshDraft() };
+    });
+    return true;
+  }, [planner, showToast]);
+
+  const plannerRemoveBlock = useCallback((id: string) => {
+    setPlanner((prev) => (prev ? { ...prev, blocks: prev.blocks.filter((b) => b.id !== id) } : prev));
+  }, []);
+
+  const plannerMoveBlock = useCallback((id: string, dir: -1 | 1) => {
+    setPlanner((prev) => {
+      if (!prev) return prev;
+      const i = prev.blocks.findIndex((b) => b.id === id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= prev.blocks.length) return prev;
+      const blocks = [...prev.blocks];
+      const [b] = blocks.splice(i, 1);
+      blocks.splice(j, 0, b);
+      return { ...prev, blocks };
+    });
+  }, []);
+
+  /**
+   * Persist the named day plan for the planner's date key and expand each time
+   * block into a discrete single-day task (tagged `planOf` so re-saving stays
+   * in sync). Returns whether the plan was saved.
+   */
+  const plannerSave = useCallback((): boolean => {
+    if (!planner) return false;
+    const name = planner.name.trim().slice(0, MAX_TITLE);
+    if (!name) {
+      showToast('Name your day first ✏️');
+      setPlanner((prev) => (prev ? { ...prev, step: 'name' } : prev));
+      return false;
+    }
+    const k = planner.k;
+    const blocks = planner.blocks.map((b) => ({ ...b }));
+    setDayPlans((prev) => [...prev.filter((p) => p.k !== k), { k, name, blocks }]);
+    setTasks((prev) => {
+      const existing = new Map(prev.filter((t) => t.planOf === k).map((t) => [t.id, t]));
+      const rest = prev.filter((t) => t.planOf !== k);
+      const created = blocks.map((b) => {
+        const id = `plan-${k}-${b.id}`;
+        const old = existing.get(id);
+        return {
+          id,
+          title: b.title,
+          cat: b.cat,
+          start: k,
+          end: k,
+          priority: 'normal' as Priority,
+          done: old?.done ?? false,
+          time: b.start,
+          reminder: old?.reminder ?? false,
+          repeat: NO_REPEAT,
+          planOf: k,
+        };
+      });
+      return [...rest, ...created];
+    });
+    setPlanner(null);
+    showToast('Day planned ✨');
+    return true;
+  }, [planner, showToast]);
+
   const value = useMemo<AppStateValue>(
     () => ({
       selected,
@@ -520,6 +761,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       templates,
       customCategories,
       categories,
+      dayPlans,
+      planner,
       toast,
       sheetOpen,
       editingTask,
@@ -550,14 +793,29 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       closeSheet,
       updateProfile,
       updateNotifications,
+      dayNameFor,
+      openPlanner,
+      closePlanner,
+      plannerSetName,
+      plannerGoPlan,
+      plannerGoName,
+      plannerBeginBlock,
+      plannerCancelBlock,
+      plannerSetDraft,
+      plannerSaveBlock,
+      plannerRemoveBlock,
+      plannerMoveBlock,
+      plannerSave,
     }),
     [
       selected, selectedK, todayK, viewY, viewM, monthEvents, tasks, notes, templates, customCategories, categories,
-      toast, sheetOpen, editingTask, profile, notifications,
+      dayPlans, planner, toast, sheetOpen, editingTask, profile, notifications,
       selectDate, changeMonth, jumpToday, setViewMonth, addTask, editTask, deleteTask, toggleTask, addNote,
       toggleNoteDone, deleteNote, addTemplate, deleteTemplate, applyTemplateToDay, applyTemplateAsNote,
       addCategory, catStyle, dotsFor, covering, showToast, openSheet, openEditTask, closeSheet,
-      updateProfile, updateNotifications,
+      updateProfile, updateNotifications, dayNameFor, openPlanner, closePlanner, plannerSetName, plannerGoPlan,
+      plannerGoName, plannerBeginBlock, plannerCancelBlock, plannerSetDraft, plannerSaveBlock, plannerRemoveBlock,
+      plannerMoveBlock, plannerSave,
     ],
   );
 
