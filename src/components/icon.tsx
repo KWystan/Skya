@@ -14,6 +14,7 @@ export type IconName =
   | 'chevron-down'
   | 'chevron-left'
   | 'chevron-right'
+  | 'chevron-up'
   | 'plus'
   | 'check'
   | 'edit'
@@ -40,21 +41,23 @@ interface IconProps {
   size?: number;
   color?: string;
   strokeWidth?: number;
+  /** Render a solid (filled) variant instead of the outline path. Falls back to the outline when no filled version exists. */
+  filled?: boolean;
 }
 
-export function Icon({ name, size = 20, color = '#64748B', strokeWidth = 2 }: IconProps) {
+export function Icon({ name, size = 20, color = '#64748B', strokeWidth = 2, filled = false }: IconProps) {
   return (
     <Svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
+      fill={filled ? color : 'none'}
+      stroke={filled ? 'none' : color}
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {PATHS[name]}
+      {filled ? (FILLED_PATHS[name] ?? PATHS[name]) : PATHS[name]}
     </Svg>
   );
 }
@@ -82,6 +85,7 @@ const PATHS: Record<IconName, ReactNode> = {
   'chevron-down': <Path d="m6 9 6 6 6-6" />,
   'chevron-left': <Path d="m15 18-6-6 6-6" />,
   'chevron-right': <Path d="m9 18 6-6-6-6" />,
+  'chevron-up': <Path d="m6 15 6-6 6 6" />,
   plus: <Path d="M12 5v14M5 12h14" />,
   check: <Path d="M20 6 9 17l-5-5" />,
   edit: (
@@ -183,4 +187,21 @@ const PATHS: Record<IconName, ReactNode> = {
       <Circle cx={12} cy={13} r={4} />
     </>
   ),
+};
+
+/**
+ * Solid (filled) variants for the icons used in the bottom nav. Drawn in the
+ * same 24x24 coordinate space, single-color fill.
+ */
+const FILLED_PATHS: Partial<Record<IconName, ReactNode>> = {
+  home: <Path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />,
+  calendar: (
+    <>
+      <Rect x={3} y={4} width={18} height={17} rx={3} />
+      <Rect x={7} y={1.5} width={3} height={4} rx={1} />
+      <Rect x={14} y={1.5} width={3} height={4} rx={1} />
+    </>
+  ),
+  bell: <Path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" />,
+  user: <Path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />,
 };

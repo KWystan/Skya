@@ -65,3 +65,13 @@ export const longWeekday = (d: Date): string => WEEKDAY_LONG[d.getDay()];
 
 /** "Tue" style label. */
 export const shortWeekday = (d: Date): string => WEEKDAY_SHORT[d.getDay()];
+
+/** "9:05 AM"-style label for a 24h `"HH:MM"` time string. */
+export const timeLabel12 = (hhmm: string): string => {
+  const [hRaw, mRaw] = hhmm.split(':');
+  const h = Number(hRaw);
+  const m = Number(mRaw ?? '0');
+  const h12 = h % 12 || 12;
+  const ampm = h < 12 ? 'AM' : 'PM';
+  return `${h12}:${pad(m)} ${ampm}`;
+};
