@@ -27,6 +27,7 @@ import {
   BASE_CAT_STYLE,
   CUSTOM_CAT_TONES,
   DEFAULT_CAT_STYLE,
+  DEFAULT_DURATION,
   NO_REPEAT,
   TONE_STYLE,
   occursOn,
@@ -47,6 +48,7 @@ export interface AddTaskInput {
   end: string;
   priority: Priority;
   time?: string | null;
+  duration?: number;
   reminder?: boolean;
   repeat?: RepeatRule;
 }
@@ -236,6 +238,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         priority: input.priority,
         done: false,
         time: input.time ?? null,
+        duration: input.duration ?? DEFAULT_DURATION,
         reminder: input.reminder ?? false,
         repeat: input.repeat ?? NO_REPEAT,
       },
@@ -276,6 +279,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
                 end: input.end,
                 priority: input.priority,
                 time: input.time ?? null,
+                duration: input.duration ?? DEFAULT_DURATION,
                 reminder: input.reminder ?? false,
                 repeat: input.repeat ?? NO_REPEAT,
               }

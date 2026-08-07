@@ -254,6 +254,8 @@ export interface Task {
   done: boolean;
   /** "HH:MM" or null */
   time?: string | null;
+  /** Duration in minutes; schedule bars scale by it. Defaults to 60 when absent. */
+  duration?: number;
   /** Stored flag only — no real OS notification scheduling. */
   reminder?: boolean;
   /** Recurrence rule; absent/`freq: 'none'` means a one-off. */
@@ -295,6 +297,30 @@ export interface TaskTemplate {
   /** "HH:MM" or null */
   time: string | null;
 }
+
+/** Preset duration chips shown next to the task time. */
+export const DURATION_PRESETS = [15, 30, 60, 90, 120];
+/** Stepper step and bounds for the duration input. */
+export const DURATION_STEP = 15;
+export const DURATION_MIN = 15;
+export const DURATION_MAX = 24 * 60;
+/** Default duration for tasks with a time but no stored duration. */
+export const DEFAULT_DURATION = 60;
+
+export const clampDuration = (min: number): number =>
+  Math.min(DURATION_MAX, Math.max(DURATION_MIN, min));
+
+/** "45m" / "1h" / "1.5h" / "2h" preset chip label. */
+export const durationChipLabel = (min: number): string =>
+  min === 60 ? '1h' : min === 90 ? '1.5h' : min === 120 ? '2h' : `${min}m`;
+
+/** "45m" / "1h" / "1h 30m" compact human label for any minute count. */
+export const durationLabel = (min: number): string => {
+  if (min < 60) return `${min}m`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+};
 
 export const NOTE_EMOJIS = ['☀️', '🧘', '💧', '📚', '🏃', '🌿', '💊', '🎯'];
 

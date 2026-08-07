@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';
 import { keyOf, longWeekday, MONTHS, parseKey } from '@/utils/date';
 import {
+  DEFAULT_DURATION,
   NO_REPEAT,
   PRIORITIES,
   PRIORITY_META,
@@ -23,6 +24,7 @@ import { C } from '@/utils/colors';
 import { Gradient } from '@/components/gradient';
 import { Icon } from '@/components/icon';
 import { CategoryPicker } from '@/components/category-picker';
+import { DurationInput } from '@/components/duration-input';
 import { DatePickerModal } from '@/components/date-picker-modal';
 import { TimePickerModal } from '@/components/time-picker-modal';
 import { RepeatModal } from '@/components/repeat-modal';
@@ -65,6 +67,7 @@ function EditForm({ task }: { task: Task }) {
   const [priority, setPriority] = useState<Priority>(task.priority);
   const [reminder, setReminder] = useState(task.reminder ?? false);
   const [time, setTime] = useState<string | null>(task.time ?? null);
+  const [duration, setDuration] = useState(task.duration ?? DEFAULT_DURATION);
   const [repeat, setRepeat] = useState<RepeatRule>(task.repeat ?? NO_REPEAT);
   // Local mirror of done so the header check stays live after a toggle (the
   // provider's editingTask object doesn't re-render from toggleTask).
@@ -85,6 +88,7 @@ function EditForm({ task }: { task: Task }) {
       end: keyOf(start),
       priority,
       time,
+      duration,
       reminder,
       repeat,
     };
@@ -118,6 +122,7 @@ function EditForm({ task }: { task: Task }) {
         end: keyOf(start),
         priority,
         time,
+        duration,
         reminder,
         repeat,
       })
@@ -245,6 +250,14 @@ function EditForm({ task }: { task: Task }) {
           </Text>
           <Icon name="chevron-right" size={15} color={C.slate300} />
         </Pressable>
+
+        {time && (
+          <>
+            <View className={DIVIDER} />
+            {/* Duration — only meaningful once a start time exists. */}
+            <DurationInput value={duration} onChange={setDuration} />
+          </>
+        )}
 
         <View className={DIVIDER} />
         {/* Repeat */}

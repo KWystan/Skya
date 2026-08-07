@@ -20,11 +20,20 @@ import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';
 import { keyOf, longWeekday, MONTHS, parseKey } from '@/utils/date';
-import { NO_REPEAT, PRIORITIES, PRIORITY_META, repeatLabelRule, type Priority, type RepeatRule } from '@/utils/events';
+import {
+  DEFAULT_DURATION,
+  NO_REPEAT,
+  PRIORITIES,
+  PRIORITY_META,
+  repeatLabelRule,
+  type Priority,
+  type RepeatRule,
+} from '@/utils/events';
 import { C } from '@/utils/colors';
 import { Gradient } from './gradient';
 import { Icon } from './icon';
 import { CategoryPicker } from './category-picker';
+import { DurationInput } from './duration-input';
 import { DatePickerModal } from './date-picker-modal';
 import { TimePickerModal } from './time-picker-modal';
 import { RepeatModal } from './repeat-modal';
@@ -44,6 +53,7 @@ export function TaskSheet() {
   const [reminder, setReminder] = useState(false);
   const [time, setTime] = useState<string | null>(null);
   const [showTime, setShowTime] = useState(false);
+  const [duration, setDuration] = useState(DEFAULT_DURATION);
   const [repeat, setRepeat] = useState<RepeatRule>(NO_REPEAT);
   const [showRepeat, setShowRepeat] = useState(false);
 
@@ -56,6 +66,7 @@ export function TaskSheet() {
     setPriority('normal');
     setReminder(false);
     setTime(null);
+    setDuration(DEFAULT_DURATION);
     setRepeat(NO_REPEAT);
     setShowStart(false);
     setShowTime(false);
@@ -63,7 +74,7 @@ export function TaskSheet() {
   }, [sheetOpen, selected]);
 
   const submit = () => {
-    if (!addTask({ title, cat, start: keyOf(start), end: keyOf(start), priority, time, reminder, repeat })) {
+    if (!addTask({ title, cat, start: keyOf(start), end: keyOf(start), priority, time, duration, reminder, repeat })) {
       return;
     }
     closeSheet();
@@ -167,6 +178,14 @@ export function TaskSheet() {
                 </Text>
                 <Icon name="chevron-right" size={15} color={C.slate300} />
               </Pressable>
+
+              {time && (
+                <>
+                  <View className={DIVIDER} />
+                  {/* Duration — only meaningful once a start time exists. */}
+                  <DurationInput value={duration} onChange={setDuration} />
+                </>
+              )}
 
               <View className={DIVIDER} />
               {/* Repeat */}
