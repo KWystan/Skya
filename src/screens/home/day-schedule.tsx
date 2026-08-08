@@ -1,3 +1,359 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /**
  * Schedule view for the selected day: a vertical hour grid with each timed
  * task drawn as a thin vertical bar whose height equals its `duration` (in a
@@ -12,6 +368,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { timeLabel12 } from '@/utils/date';
 import { DEFAULT_DURATION, type Task } from '@/utils/events';
+import { TaskMark } from '@/components/task-mark';
 
 const HOUR_H = 56;
 const LABEL_W = 44;
@@ -39,10 +396,14 @@ interface Block {
   dur: number;
 }
 
-/** "8 AM" / "12 PM" hour label. */
+/**
+ * "8 AM" / "12 PM" hour label. Hours ≥ 24 (a task crossing midnight extends
+ * the grid into the next day) wrap to 12 AM / 1 AM …
+ */
 const hourLabel = (h: number): string => {
-  const h12 = h % 12 || 12;
-  return `${h12} ${h < 12 ? 'AM' : 'PM'}`;
+  const h24 = h % 24;
+  const h12 = h24 % 12 || 12;
+  return `${h12} ${h24 < 12 ? 'AM' : 'PM'}`;
 };
 
 /** Minutes since midnight for a `"HH:MM"` time, or null when malformed. */
@@ -56,9 +417,9 @@ const minutesOf = (hhmm: string): number | null => {
 /** `"HH:MM"` (24h) from minutes since midnight. */
 const fmtHM = (min: number): string => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
 
-/** "9:00 AM – 11:00 AM" range label for a task. */
+/** "9:00 AM – 11:00 AM" range label for a task (end wraps past midnight). */
 const rangeLabel = (b: { min: number; dur: number }): string =>
-  `${timeLabel12(fmtHM(b.min))} – ${timeLabel12(fmtHM(b.min + b.dur))}`;
+  `${timeLabel12(fmtHM(b.min))} – ${timeLabel12(fmtHM((b.min + b.dur) % 1440))}`;
 
 /**
  * Lane-pack tasks within each connected overlap cluster: tasks that chain
@@ -107,7 +468,7 @@ function packBlocks(timed: Timed[], startMin: number): Block[] {
 }
 
 export function DaySchedule({ filter }: { filter: string }) {
-  const { selectedK, todayK, covering, catStyle, openEditTask } = useAppState();
+  const { selectedK, todayK, covering, catStyle, openEditTask, theme } = useAppState();
   const [width, setWidth] = useState(0);
   // Bump every minute while today is selected so the "now" marker tracks the
   // wall clock instead of going stale on an idle screen.
@@ -131,11 +492,15 @@ export function DaySchedule({ filter }: { filter: string }) {
     return { timed, unscheduled };
   }, [covering, selectedK, filter]);
 
-  // Grid spans floor of the earliest task hour → ceil of the latest block end.
+  // Grid spans floor of the earliest task hour → ceil of the latest block END
+  // across ALL tasks (an early task can run past the latest-starting one), and
+  // extends past midnight when a task crosses it. Cap at 36 (noon next day) so
+  // a pathological 24h task can't build a 24-row grid.
   const { startHour, hours } = useMemo(() => {
     if (timed.length === 0) return { startHour: DEFAULT_START, hours: DEFAULT_END - DEFAULT_START };
     const first = Math.max(0, Math.floor(timed[0].min / 60));
-    const last = Math.min(24, Math.ceil((timed[timed.length - 1].min + timed[timed.length - 1].dur) / 60));
+    const maxEnd = Math.max(...timed.map((t) => t.min + t.dur));
+    const last = Math.min(36, Math.ceil(maxEnd / 60));
     return { startHour: first, hours: Math.max(1, last - first) };
   }, [timed]);
 
@@ -213,7 +578,14 @@ export function DaySchedule({ filter }: { filter: string }) {
                 onPress={() => openEditTask(b.ev)}
                 accessibilityRole="button"
                 className="absolute"
-                style={{ left: labelLeft, top: b.top + 2 + (b.lanes > 1 ? b.lane * 20 : 0), width: labelW }}
+                style={{
+                  left: labelLeft,
+                  // Stagger same-start labels per lane (34px ≈ one label height,
+                  // so adjacent-lane labels never overlap text); clamp so a
+                  // bottom-of-grid cluster's label can't paint past the bottom.
+                  top: Math.min(b.top + 2 + (b.lanes > 1 ? b.lane * 34 : 0), hours * HOUR_H - 36),
+                  width: labelW,
+                }}
               >
                 <View className="flex-row items-center gap-1.5">
                   <View className={`w-1.5 h-1.5 rounded-full ${c.dot}`} />
@@ -247,31 +619,29 @@ export function DaySchedule({ filter }: { filter: string }) {
         <View className="mt-5">
           <Text className="text-[13px] font-extrabold text-slate-500 mb-2">Unscheduled</Text>
           <View className="gap-2">
-            {unscheduled.map((ev) => {
-              const c = catStyle(ev.cat);
-              return (
-                <Pressable
-                  key={ev.id}
-                  onPress={() => openEditTask(ev)}
-                  accessibilityRole="button"
-                  className={`bg-white rounded-2xl shadow-sm p-3 flex-row items-center gap-3 active:scale-[.98] ${
-                    ev.done ? 'opacity-60' : ''
-                  }`}
-                >
-                  <View className="flex-1 min-w-0">
-                    <Text
-                      className={`text-[14px] font-extrabold text-slate-800 ${
-                        ev.done ? 'line-through text-slate-300' : ''
-                      }`}
-                      numberOfLines={1}
-                    >
-                      {ev.title}
-                    </Text>
-                  </View>
-                  <View className={`w-1 h-9 rounded-full ${c.bar}`} />
-                </Pressable>
-              );
-            })}
+            {unscheduled.map((ev) => (
+              <Pressable
+                key={ev.id}
+                onPress={() => openEditTask(ev)}
+                accessibilityRole="button"
+                className={`rounded-2xl shadow-sm p-3 flex-row items-center gap-3 active:scale-[.98] ${
+                  ev.done ? 'opacity-60' : ''
+                }`}
+                style={{ backgroundColor: theme.card }}
+              >
+                <View className="flex-1 min-w-0">
+                  <Text
+                    className={`text-[14px] font-extrabold text-slate-800 ${
+                      ev.done ? 'line-through text-slate-300' : ''
+                    }`}
+                    numberOfLines={1}
+                  >
+                    {ev.title}
+                  </Text>
+                </View>
+                <TaskMark task={ev} />
+              </Pressable>
+            ))}
           </View>
         </View>
       )}

@@ -4,6 +4,7 @@
  * starts empty at real "today".
  */
 import type { IconName } from '@/components/icon';
+import { C } from '@/utils/colors';
 import { DOW, daysBetween, MONTHS, parseKey } from './date';
 
 /* ── Categories ──────────────────────────────────────────────────────────── */
@@ -28,6 +29,8 @@ export interface CategoryOption {
 export interface CatStyle {
   label: string;
   icon: IconName;
+  /** Hex accent for SVG fills (progress pie wedges). */
+  color: string;
   bar: string;   // solid vertical rail / event bar
   dot: string;   // small calendar dot
   chip: string;  // pill (activity chip, agenda emoji tile)
@@ -42,31 +45,37 @@ export interface CatStyle {
 export const BASE_CAT_STYLE: Record<string, CatStyle> = {
   none: {
     label: 'No category', icon: 'tag',
+    color: C.slate400,
     bar: 'bg-slate-400', dot: 'bg-slate-400',
     chip: 'bg-slate-100 text-slate-600', ring: 'border-slate-400',
   },
   work: {
     label: 'Work', icon: 'briefcase',
+    color: C.brand500,
     bar: 'bg-brand-500', dot: 'bg-brand-500',
     chip: 'bg-brand-50 text-brand-900', ring: 'border-brand-500',
   },
   personal: {
     label: 'Personal', icon: 'heart',
+    color: '#A78BFA', // violet-400
     bar: 'bg-violet-400', dot: 'bg-violet-400',
     chip: 'bg-violet-100 text-violet-600', ring: 'border-violet-400',
   },
   school: {
     label: 'School', icon: 'graduation-cap',
+    color: C.emerald400,
     bar: 'bg-emerald-400', dot: 'bg-emerald-400',
     chip: 'bg-emerald-100 text-emerald-600', ring: 'border-emerald-400',
   },
   wishlist: {
     label: 'Wishlist', icon: 'gift',
+    color: '#FB7185', // rose-400
     bar: 'bg-rose-400', dot: 'bg-rose-400',
     chip: 'bg-rose-100 text-rose-600', ring: 'border-rose-400',
   },
   birthday: {
     label: 'Birthday', icon: 'star',
+    color: '#FBBF24', // amber-400
     bar: 'bg-amber-400', dot: 'bg-amber-400',
     chip: 'bg-amber-100 text-amber-600', ring: 'border-amber-400',
   },
@@ -96,22 +105,27 @@ export const CUSTOM_CAT_TONES: CatTone[] = ['teal', 'orange', 'fuchsia', 'lime',
 /** Color half of a CatStyle for a custom tone; label + icon are added per-category. */
 export const TONE_STYLE: Record<CatTone, Omit<CatStyle, 'label' | 'icon'>> = {
   teal: {
+    color: '#2DD4BF', // teal-400
     bar: 'bg-teal-400', dot: 'bg-teal-400',
     chip: 'bg-teal-100 text-teal-700', ring: 'border-teal-400',
   },
   orange: {
+    color: '#FB923C', // orange-400
     bar: 'bg-orange-400', dot: 'bg-orange-400',
     chip: 'bg-orange-100 text-orange-700', ring: 'border-orange-400',
   },
   fuchsia: {
+    color: '#E879F9', // fuchsia-400
     bar: 'bg-fuchsia-400', dot: 'bg-fuchsia-400',
     chip: 'bg-fuchsia-100 text-fuchsia-700', ring: 'border-fuchsia-400',
   },
   lime: {
+    color: '#A3E635', // lime-400
     bar: 'bg-lime-400', dot: 'bg-lime-400',
     chip: 'bg-lime-100 text-lime-700', ring: 'border-lime-400',
   },
   red: {
+    color: '#F87171', // red-400
     bar: 'bg-red-400', dot: 'bg-red-400',
     chip: 'bg-red-100 text-red-700', ring: 'border-red-400',
   },
@@ -121,6 +135,7 @@ export const TONE_STYLE: Record<CatTone, Omit<CatStyle, 'label' | 'icon'>> = {
 export const DEFAULT_CAT_STYLE: CatStyle = {
   label: 'Task',
   icon: 'tag',
+  color: C.slate400,
   bar: 'bg-slate-400', dot: 'bg-slate-400',
   chip: 'bg-slate-100 text-slate-600', ring: 'border-slate-400',
 };
@@ -135,6 +150,18 @@ export const PRIORITY_META: Record<Priority, { label: string; icon: IconName }> 
   normal: { label: 'Normal', icon: 'minus' },
   high: { label: 'High', icon: 'alert-triangle' },
 };
+
+/* ── Task row mark ────────────────────────────────────────────────────────── */
+
+/**
+ * What the right-edge "mark" of a task row shows. `pie` (the default) is a
+ * 6-segment progress ring with a per-task fill (1/6–6/6); `mood` shows a
+ * picked emoji. Chosen per task via the mark picker modal.
+ */
+export type TaskMark = 'pie' | 'mood';
+
+/** Default pie fill by priority, used when a task has no explicit progress. */
+export const PROGRESS_BY_PRIORITY: Record<Priority, number> = { high: 6, normal: 4, low: 2 };
 
 /* ── Repeat rules ────────────────────────────────────────────────────────── */
 
@@ -266,6 +293,12 @@ export interface Task {
    * with the day plan they were expanded from.
    */
   planOf?: string;
+  /** Row-mark type; absent = `pie`. */
+  mark?: TaskMark;
+  /** Mood emoji, when `mark === 'mood'`. */
+  mood?: string;
+  /** Filled pie segments (1–6), when `mark === 'pie'`; falls back to priority when absent. */
+  progress?: number;
 }
 
 export interface Note {

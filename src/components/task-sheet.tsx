@@ -30,6 +30,7 @@ import {
   type RepeatRule,
 } from '@/utils/events';
 import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 import { Gradient } from './gradient';
 import { Icon } from './icon';
 import { CategoryPicker } from './category-picker';
@@ -39,10 +40,13 @@ import { TimePickerModal } from './time-picker-modal';
 import { RepeatModal } from './repeat-modal';
 
 /** Soft divider between flat form rows — matches the profile settings list. */
-const DIVIDER = 'h-px bg-brand-200/30';
+function Divider() {
+  const { theme } = useAppState();
+  return <View className="h-px" style={{ backgroundColor: hexA(theme.border, 0.3) }} />;
+}
 
 export function TaskSheet() {
-  const { sheetOpen, selected, addTask, closeSheet, showToast } = useAppState();
+  const { sheetOpen, selected, addTask, closeSheet, showToast, theme } = useAppState();
   const insets = useSafeAreaInsets();
 
   const [title, setTitle] = useState('');
@@ -89,7 +93,7 @@ export function TaskSheet() {
       statusBarTranslucent
     >
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
-        <View className="flex-1 bg-white" style={{ paddingTop: insets.top }}>
+        <View className="flex-1" style={{ paddingTop: insets.top, backgroundColor: theme.card }}>
           {/* Header */}
           <View className="flex-row items-center justify-between px-4 pt-2 pb-2">
             <Text className="text-[18px] font-extrabold text-slate-800">New task</Text>
@@ -118,14 +122,17 @@ export function TaskSheet() {
                 accessibilityLabel="Task title"
                 className="text-[17px] font-bold text-slate-800 px-1 py-3.5"
               />
-              <View className={DIVIDER} />
+              <Divider />
 
               {/* ── Category ── */}
               <CategoryPicker value={cat} onChange={setCat} />
-              <View className={DIVIDER} />
+              <Divider />
 
               {/* ── When ── */}
-              <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mt-5 mb-2">When</Text>
+              <Text
+                className="text-[10px] font-extrabold uppercase tracking-widest mt-5 mb-2"
+                style={{ color: theme.textSoft }}
+              >When</Text>
               <Pressable
                 onPress={() => setShowStart(true)}
                 accessibilityRole="button"
@@ -138,10 +145,10 @@ export function TaskSheet() {
                 <Text className="flex-1 text-[15px] font-medium text-slate-800">{formatDateLabel(keyOf(start))}</Text>
                 <Icon name="chevron-down" size={15} color={C.slate400} />
               </Pressable>
-              <View className={DIVIDER} />
+              <Divider />
 
               {/* ── Reminder / time / repeat / priority ── */}
-              <View className={DIVIDER} />
+              <Divider />
               {/* Reminder */}
               <View className="flex-row items-center gap-3 py-3">
                 <View className="w-7 items-center justify-center">
@@ -156,12 +163,12 @@ export function TaskSheet() {
                 <Switch
                   value={reminder}
                   onValueChange={setReminder}
-                  trackColor={{ false: C.brand50, true: C.brand200 }}
-                  thumbColor={reminder ? C.brand500 : C.white}
+                  trackColor={{ false: theme.surface, true: theme.border }}
+                  thumbColor={reminder ? theme.primary : C.white}
                 />
               </View>
 
-              <View className={DIVIDER} />
+              <Divider />
               {/* Time */}
               <Pressable
                 onPress={() => setShowTime(true)}
@@ -173,7 +180,10 @@ export function TaskSheet() {
                   <Icon name="clock" size={17} color={C.slate400} />
                 </View>
                 <Text className="flex-1 text-[15px] font-medium text-slate-800">Time</Text>
-                <Text className={`text-[13px] font-bold ${time ? 'text-brand-900' : 'text-slate-400'}`}>
+                <Text
+                  style={time ? { color: theme.textAccent } : undefined}
+                  className={`text-[13px] font-bold ${time ? '' : 'text-slate-400'}`}
+                >
                   {time ?? 'Set'}
                 </Text>
                 <Icon name="chevron-right" size={15} color={C.slate300} />
@@ -181,13 +191,13 @@ export function TaskSheet() {
 
               {time && (
                 <>
-                  <View className={DIVIDER} />
+                  <Divider />
                   {/* Duration — only meaningful once a start time exists. */}
                   <DurationInput value={duration} onChange={setDuration} />
                 </>
               )}
 
-              <View className={DIVIDER} />
+              <Divider />
               {/* Repeat */}
               <Pressable
                 onPress={() => setShowRepeat(true)}
@@ -200,7 +210,8 @@ export function TaskSheet() {
                 </View>
                 <Text className="flex-1 text-[15px] font-medium text-slate-800">Repeat</Text>
                 <Text
-                  className={`text-[13px] font-bold text-right ${repeat.freq !== 'none' ? 'text-brand-900' : 'text-slate-400'}`}
+                  style={repeat.freq !== 'none' ? { color: theme.textAccent } : undefined}
+                  className={`text-[13px] font-bold text-right ${repeat.freq !== 'none' ? '' : 'text-slate-400'}`}
                   numberOfLines={1}
                 >
                   {repeatLabelRule(repeat)}
@@ -208,10 +219,13 @@ export function TaskSheet() {
                 <Icon name="chevron-right" size={15} color={C.slate300} />
               </Pressable>
 
-              <View className={DIVIDER} />
+              <Divider />
               {/* Priority */}
               <View className="py-3">
-                <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mb-2">
+                <Text
+                  className="text-[10px] font-extrabold uppercase tracking-widest mb-2"
+                  style={{ color: theme.textSoft }}
+                >
                   Priority
                 </Text>
                 <View className="flex-row flex-wrap gap-2">
@@ -223,12 +237,14 @@ export function TaskSheet() {
                         onPress={() => setPriority(id)}
                         accessibilityRole="button"
                         accessibilityState={{ selected: on }}
-                        className={`flex-row items-center gap-1 px-3 py-1.5 rounded-full ${
-                          on ? 'bg-brand-500' : 'bg-brand-50'
-                        }`}
+                        className="flex-row items-center gap-1 px-3 py-1.5 rounded-full"
+                        style={{ backgroundColor: on ? theme.primary : theme.surface }}
                       >
-                        <Icon name={PRIORITY_META[id].icon} size={12} color={on ? C.white : C.slate600} strokeWidth={2.4} />
-                        <Text className={`text-[13px] font-bold ${on ? 'text-white' : 'text-slate-500'}`}>
+                        <Icon name={PRIORITY_META[id].icon} size={12} color={on ? theme.onPrimary : C.slate600} strokeWidth={2.4} />
+                        <Text
+                          style={on ? { color: theme.onPrimary } : undefined}
+                          className={`text-[13px] font-bold ${on ? '' : 'text-slate-500'}`}
+                        >
                           {PRIORITY_META[id].label}
                         </Text>
                       </Pressable>
@@ -247,8 +263,10 @@ export function TaskSheet() {
               accessibilityLabel="Add task"
               className="rounded-2xl overflow-hidden active:scale-[.98]"
             >
-              <Gradient colors={[C.brand500, C.brand900]} className="py-3.5 items-center">
-                <Text className="text-white text-[15px] font-extrabold">Add task</Text>
+              <Gradient colors={theme.primaryGradient} className="py-3.5 items-center">
+                <Text className="text-[15px] font-extrabold" style={{ color: theme.gradientText }}>
+                  Add task
+                </Text>
               </Gradient>
             </Pressable>
           </View>

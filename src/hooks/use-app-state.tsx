@@ -22,6 +22,7 @@ import {
 import { clampDay, keyOf, makeKey, parseKey } from '@/utils/date';
 import { hydrateAll, persistAll } from '@/utils/db';
 import { type NotificationPrefs, type ProfileSettings } from '@/utils/settings';
+import { THEMES, type AppTheme, type ThemeId } from '@/utils/theme';
 import {
   BASE_CATEGORIES,
   BASE_CAT_STYLE,
@@ -38,6 +39,7 @@ import {
   type Priority,
   type RepeatRule,
   type Task,
+  type TaskMark,
   type TaskTemplate,
 } from '@/utils/events';
 
@@ -51,6 +53,9 @@ export interface AddTaskInput {
   duration?: number;
   reminder?: boolean;
   repeat?: RepeatRule;
+  mark?: TaskMark;
+  mood?: string;
+  progress?: number;
 }
 
 export interface AddNoteInput {
@@ -98,6 +103,12 @@ interface AppStateValue {
   profile: ProfileSettings;
   /** Notification preferences (digest, reminders, quiet hours, lead time). */
   notifications: NotificationPrefs;
+  /** Active theme id (`sky` | `classic`). */
+  themeId: ThemeId;
+  /** Resolved color tokens for the active theme. */
+  theme: AppTheme;
+  /** Switch the active theme (applies instantly, persists). */
+  setTheme(id: ThemeId): void;
 
   selectDate(k: string): void;
   changeMonth(delta: number): void;
@@ -126,6 +137,8 @@ interface AppStateValue {
   updateProfile(patch: Partial<ProfileSettings>): void;
   /** Merge a partial patch into the notification preferences. */
   updateNotifications(patch: Partial<NotificationPrefs>): void;
+  /** Set just a task's row mark (pie fill level / mood emoji). */
+  updateTaskMark(id: string, patch: { mark: TaskMark; mood?: string; progress?: number }): void;
 }
 
 const AppStateContext = createContext<AppStateValue | null>(null);
@@ -157,6 +170,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [customCategories, setCustomCategories] = useState<CustomCategory[]>(INITIAL.customCategories);
   const [profile, setProfile] = useState<ProfileSettings>(INITIAL.profile);
   const [notifications, setNotifications] = useState<NotificationPrefs>(INITIAL.notifications);
+  const [themeId, setThemeId] = useState<ThemeId>(INITIAL.theme);
   const [toast, setToast] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ open: boolean; task: Task | null }>({ open: false, task: null });
   const sheetOpen = sheet.open;
@@ -241,6 +255,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         duration: input.duration ?? DEFAULT_DURATION,
         reminder: input.reminder ?? false,
         repeat: input.repeat ?? NO_REPEAT,
+        mark: input.mark,
+        mood: input.mood,
+        progress: input.progress,
       },
     ]);
     return id;
@@ -282,6 +299,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
                 duration: input.duration ?? DEFAULT_DURATION,
                 reminder: input.reminder ?? false,
                 repeat: input.repeat ?? NO_REPEAT,
+                // Row mark round-trips unchanged unless the input changes it.
+                mark: input.mark ?? t.mark,
+                mood: input.mood ?? t.mood,
+                progress: input.progress ?? t.progress,
               }
             : t,
         ),
@@ -537,13 +558,36 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setNotifications((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  /** Update only a task's row mark; mood clears when a pie fill is picked. */
+  const updateTaskMark = useCallback(
+    (id: string, patch: { mark: TaskMark; mood?: string; progress?: number }) => {
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                mark: patch.mark,
+                mood: patch.mark === 'mood' ? patch.mood : undefined,
+                // Progress sticks around so switching mood → pie keeps the fill.
+                progress: patch.progress ?? t.progress,
+              }
+            : t,
+        ),
+      );
+    },
+    [],
+  );
+
+  const theme = useMemo(() => THEMES[themeId], [themeId]);
+  const setTheme = useCallback((id: ThemeId) => setThemeId(id), []);
+
   /**
    * Persist a full snapshot to SQLite whenever any data slice changes. Tiny
    * data + local SQLite makes a whole-snapshot rewrite per change sub-ms.
    */
   useEffect(() => {
-    persistAll({ tasks, notes, templates, customCategories, profile, notifications });
-  }, [tasks, notes, templates, customCategories, profile, notifications]);
+    persistAll({ tasks, notes, templates, customCategories, profile, notifications, theme: themeId });
+  }, [tasks, notes, templates, customCategories, profile, notifications, themeId]);
 
   const value = useMemo<AppStateValue>(
     () => ({
@@ -563,6 +607,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       editingTask,
       profile,
       notifications,
+      themeId,
+      theme,
+      setTheme,
       selectDate,
       changeMonth,
       jumpToday,
@@ -588,14 +635,15 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       closeSheet,
       updateProfile,
       updateNotifications,
+      updateTaskMark,
     }),
     [
       selected, selectedK, todayK, viewY, viewM, monthEvents, tasks, notes, templates, customCategories, categories,
-      toast, sheetOpen, editingTask, profile, notifications,
+      toast, sheetOpen, editingTask, profile, notifications, themeId, theme, setTheme,
       selectDate, changeMonth, jumpToday, setViewMonth, addTask, editTask, deleteTask, toggleTask, addNote,
       toggleNoteDone, deleteNote, addTemplate, deleteTemplate, applyTemplateToDay, applyTemplateAsNote,
       addCategory, catStyle, dotsFor, covering, showToast, openSheet, openEditTask, closeSheet,
-      updateProfile, updateNotifications,
+      updateProfile, updateNotifications, updateTaskMark,
     ],
   );
 

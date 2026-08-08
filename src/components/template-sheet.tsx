@@ -24,6 +24,7 @@ import {
   type TaskTemplate,
 } from '@/utils/events';
 import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 import { Gradient } from './gradient';
 import { Icon } from './icon';
 import { EventIcon } from './event-icon';
@@ -39,7 +40,7 @@ export function TemplateSheet({
   tpl: TaskTemplate | null;
   onClose(): void;
 }) {
-  const { addTemplate, showToast } = useAppState();
+  const { addTemplate, showToast, theme } = useAppState();
   const insets = useSafeAreaInsets();
 
   const [title, setTitle] = useState('');
@@ -86,11 +87,11 @@ export function TemplateSheet({
         <Pressable className="absolute inset-0" onPress={onClose} accessibilityLabel="Close" />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View
-            className="bg-white rounded-t-[28px] px-5 shadow-2xl"
-            style={{ paddingBottom: 16 + insets.bottom }}
+            className="rounded-t-[28px] px-5 shadow-2xl"
+            style={{ backgroundColor: theme.card, paddingBottom: 16 + insets.bottom }}
           >
             <View className="items-center pt-3 pb-1">
-              <View className="w-10 h-1 rounded-full bg-brand-200" />
+              <View className="w-10 h-1 rounded-full" style={{ backgroundColor: theme.border }} />
             </View>
             <View className="flex-row items-center justify-between mt-3 mb-4">
               <Text className="text-[17px] font-extrabold text-slate-800">
@@ -100,9 +101,10 @@ export function TemplateSheet({
                 onPress={onClose}
                 accessibilityRole="button"
                 accessibilityLabel="Close"
-                className="w-8 h-8 rounded-full bg-brand-50 items-center justify-center active:scale-90"
+                className="w-8 h-8 rounded-full items-center justify-center active:scale-90"
+                style={{ backgroundColor: theme.surface }}
               >
-                <Icon name="close" size={15} color={C.brand900} strokeWidth={2.6} />
+                <Icon name="close" size={15} color={theme.textAccent} strokeWidth={2.6} />
               </Pressable>
             </View>
 
@@ -117,9 +119,12 @@ export function TemplateSheet({
                 accessibilityLabel="Template title"
                 className="text-[17px] font-bold text-slate-800 px-1 py-3.5"
               />
-              <View className="h-px bg-brand-200/30" />
+              <View className="h-px" style={{ backgroundColor: hexA(theme.border, 0.3) }} />
 
-              <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mt-5 mb-2">
+              <Text
+                className="text-[10px] font-extrabold uppercase tracking-widest mt-5 mb-2"
+                style={{ color: theme.textSoft }}
+              >
                 Icon
               </Text>
               <View className="flex-row flex-wrap gap-1.5">
@@ -129,9 +134,10 @@ export function TemplateSheet({
                     onPress={() => setEmoji(e)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: emoji === e }}
-                    className={`w-9 h-9 rounded-xl items-center justify-center active:scale-90 ${
-                      emoji === e ? 'bg-brand-500' : 'bg-brand-50/40'
-                    }`}
+                    className="w-9 h-9 rounded-xl items-center justify-center active:scale-90"
+                    style={{
+                      backgroundColor: emoji === e ? theme.primary : hexA(theme.surface, 0.4),
+                    }}
                   >
                     <EventIcon emoji={e} size={20} />
                   </Pressable>
@@ -139,9 +145,12 @@ export function TemplateSheet({
               </View>
 
               <CategoryPicker value={cat} onChange={setCat} />
-              <View className="h-px bg-brand-200/30" />
+              <View className="h-px" style={{ backgroundColor: hexA(theme.border, 0.3) }} />
 
-              <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mt-5 mb-2">
+              <Text
+                className="text-[10px] font-extrabold uppercase tracking-widest mt-5 mb-2"
+                style={{ color: theme.textSoft }}
+              >
                 Priority
               </Text>
               <View className="flex-row flex-wrap gap-2">
@@ -153,12 +162,14 @@ export function TemplateSheet({
                       onPress={() => setPriority(id)}
                       accessibilityRole="button"
                       accessibilityState={{ selected: on }}
-                      className={`flex-row items-center gap-1 px-3.5 py-2 rounded-full ${
-                        on ? 'bg-brand-500' : 'bg-brand-50'
-                      }`}
+                      className="flex-row items-center gap-1 px-3.5 py-2 rounded-full"
+                      style={{ backgroundColor: on ? theme.primary : theme.surface }}
                     >
-                      <Icon name={PRIORITY_META[id].icon} size={12} color={on ? C.white : C.slate600} strokeWidth={2.4} />
-                      <Text className={`text-[13px] font-bold ${on ? 'text-white' : 'text-slate-500'}`}>
+                      <Icon name={PRIORITY_META[id].icon} size={12} color={on ? theme.onPrimary : C.slate600} strokeWidth={2.4} />
+                      <Text
+                        style={on ? { color: theme.onPrimary } : undefined}
+                        className={`text-[13px] font-bold ${on ? '' : 'text-slate-500'}`}
+                      >
                         {PRIORITY_META[id].label}
                       </Text>
                     </Pressable>
@@ -167,7 +178,10 @@ export function TemplateSheet({
               </View>
 
               <View className="flex-row items-center mt-4">
-                <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500">
+                <Text
+                  className="text-[10px] font-extrabold uppercase tracking-widest"
+                  style={{ color: theme.textSoft }}
+                >
                   Time · optional
                 </Text>
                 <TextInput
@@ -177,7 +191,8 @@ export function TemplateSheet({
                   placeholderTextColor={C.slate400}
                   keyboardType="numbers-and-punctuation"
                   maxLength={5}
-                  className="ml-auto text-xs font-bold text-brand-900 p-0 w-16 text-right"
+                  className="ml-auto text-xs font-bold p-0 w-16 text-right"
+                  style={{ color: theme.textAccent }}
                 />
               </View>
 
@@ -187,8 +202,10 @@ export function TemplateSheet({
                 accessibilityLabel="Save template"
                 className="mt-5 rounded-2xl overflow-hidden active:opacity-90"
               >
-                <Gradient colors={[C.brand500, C.brand900]} className="py-3.5 rounded-2xl items-center shadow-md">
-                  <Text className="text-white text-[15px] font-extrabold">Save template</Text>
+                <Gradient colors={theme.primaryGradient} className="py-3.5 rounded-2xl items-center shadow-md">
+                  <Text className="text-[15px] font-extrabold" style={{ color: theme.gradientText }}>
+                    Save template
+                  </Text>
                 </Gradient>
               </Pressable>
             </ScrollView>

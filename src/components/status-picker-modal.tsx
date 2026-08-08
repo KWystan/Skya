@@ -6,7 +6,9 @@
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useEffect, useState } from 'react';
 import { STATUS_OPTIONS } from '@/utils/settings';
+import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 import { Icon } from './icon';
 
 export function StatusPickerModal({
@@ -21,6 +23,7 @@ export function StatusPickerModal({
   onCancel(): void;
   onConfirm(status: string): void;
 }) {
+  const { theme } = useAppState();
   const [draft, setDraft] = useState(current);
 
   // Reset the picker each time it opens, anchored to the current status.
@@ -39,7 +42,10 @@ export function StatusPickerModal({
       <View className="flex-1 items-center justify-center bg-black/40 px-6">
         <Pressable className="absolute inset-0" onPress={onCancel} accessibilityLabel="Close" />
 
-        <View className="w-full max-w-sm bg-white rounded-3xl border border-brand-200/60 shadow-sm px-5 py-4">
+        <View
+          className="w-full max-w-sm rounded-3xl border shadow-sm px-5 py-4"
+          style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.6) }}
+        >
           <Text className="text-[17px] font-extrabold text-slate-800 text-center mb-3">Set a status</Text>
 
           <View className="gap-1">
@@ -51,12 +57,14 @@ export function StatusPickerModal({
                   onPress={() => setDraft(s.id)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
-                  className={`flex-row items-center gap-2.5 px-3 py-2.5 rounded-xl active:scale-[.97] ${
-                    on ? 'bg-brand-50' : ''
-                  }`}
+                  className="flex-row items-center gap-2.5 px-3 py-2.5 rounded-xl active:scale-[.97]"
+                  style={on ? { backgroundColor: theme.surface } : undefined}
                 >
                   <View className={`w-2.5 h-2.5 rounded-full ${s.dot}`} />
-                  <Text className={`text-[14px] font-bold ${on ? 'text-brand-900' : 'text-slate-600'}`}>
+                  <Text
+                    style={on ? { color: theme.textAccent } : undefined}
+                    className={`text-[14px] font-bold ${on ? '' : 'text-slate-600'}`}
+                  >
                     {s.label}
                   </Text>
                   {on && (
@@ -76,9 +84,12 @@ export function StatusPickerModal({
             <Pressable
               onPress={() => onConfirm(draft)}
               accessibilityRole="button"
-              className="bg-brand-500 px-5 py-2 rounded-full shadow-sm active:opacity-80"
+              className="px-5 py-2 rounded-full shadow-sm active:opacity-80"
+              style={{ backgroundColor: theme.primary }}
             >
-              <Text className="text-[13px] font-extrabold text-white">OK</Text>
+              <Text className="text-[13px] font-extrabold" style={{ color: theme.onPrimary }}>
+                OK
+              </Text>
             </Pressable>
           </View>
         </View>

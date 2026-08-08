@@ -6,7 +6,9 @@
  */
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useState } from 'react';
+import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 import { REPEAT_OPTIONS, repeatLabelRule, type RepeatRule } from '@/utils/events';
 import { CustomRepeatModal } from './custom-repeat-modal';
 import { SpecificDatesModal } from './specific-dates-modal';
@@ -22,6 +24,7 @@ export function RepeatModal({
   onCancel(): void;
   onSelect(rule: RepeatRule): void;
 }) {
+  const { theme } = useAppState();
   const [customOpen, setCustomOpen] = useState(false);
   const [datesOpen, setDatesOpen] = useState(false);
 
@@ -48,10 +51,13 @@ export function RepeatModal({
       <View className="flex-1 items-center justify-center bg-black/40 px-6">
         <Pressable className="absolute inset-0" onPress={onCancel} accessibilityLabel="Close" />
 
-        <View className="w-full max-w-sm bg-white rounded-3xl border border-brand-200/60 shadow-sm px-5 py-4">
+        <View
+          className="w-full max-w-sm rounded-3xl border shadow-sm px-5 py-4"
+          style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.6) }}
+        >
           <Text className="text-[17px] font-extrabold text-slate-800 text-center mb-1">Repeat</Text>
           {value.freq !== 'none' && (
-            <Text className="text-[12px] font-bold text-brand-500 text-center mb-2">
+            <Text className="text-[12px] font-bold text-center mb-2" style={{ color: theme.textSoft }}>
               {repeatLabelRule(value)}
             </Text>
           )}
@@ -65,11 +71,15 @@ export function RepeatModal({
                   onPress={() => pick(o.freq)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
-                  className={`w-[48%] px-4 py-3 rounded-2xl ${
-                    on ? 'bg-brand-50 border-2 border-brand-500' : 'bg-white border border-brand-200'
-                  }`}
+                  className={`w-[48%] px-4 py-3 rounded-2xl ${on ? 'border-2' : 'bg-white border'}`}
+                  style={on
+                    ? { backgroundColor: theme.surface, borderColor: theme.primary }
+                    : { borderColor: theme.border }}
                 >
-                  <Text className={`text-[13px] font-bold ${on ? 'text-brand-900' : 'text-slate-600'}`}>
+                  <Text
+                    style={on ? { color: theme.textAccent } : undefined}
+                    className={`text-[13px] font-bold ${on ? '' : 'text-slate-600'}`}
+                  >
                     {o.label}
                   </Text>
                 </Pressable>

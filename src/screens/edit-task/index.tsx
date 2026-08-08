@@ -21,6 +21,7 @@ import {
   type Task,
 } from '@/utils/events';
 import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 import { Gradient } from '@/components/gradient';
 import { Icon } from '@/components/icon';
 import { CategoryPicker } from '@/components/category-picker';
@@ -30,7 +31,10 @@ import { TimePickerModal } from '@/components/time-picker-modal';
 import { RepeatModal } from '@/components/repeat-modal';
 
 /** Soft divider between flat form rows — matches the profile settings list. */
-const DIVIDER = 'h-px bg-brand-200/30';
+function Divider() {
+  const { theme } = useAppState();
+  return <View className="h-px" style={{ backgroundColor: hexA(theme.border, 0.3) }} />;
+}
 
 export function EditTaskScreen() {
   const { editingTask, closeSheet } = useAppState();
@@ -56,7 +60,7 @@ export function EditTaskScreen() {
 }
 
 function EditForm({ task }: { task: Task }) {
-  const { editTask, deleteTask, toggleTask, addTask, showToast } = useAppState();
+  const { editTask, deleteTask, toggleTask, addTask, showToast, theme } = useAppState();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const savingRef = useRef(false);
@@ -190,14 +194,17 @@ function EditForm({ task }: { task: Task }) {
           accessibilityLabel="Task title"
           className="text-[17px] font-bold text-slate-800 px-1 py-3.5"
         />
-        <View className={DIVIDER} />
+        <Divider />
 
         {/* ── Category ── */}
         <CategoryPicker value={cat} onChange={setCat} />
-        <View className={DIVIDER} />
+        <Divider />
 
         {/* ── When ── */}
-        <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mt-5 mb-2">When</Text>
+        <Text
+          className="text-[10px] font-extrabold uppercase tracking-widest mt-5 mb-2"
+          style={{ color: theme.textSoft }}
+        >When</Text>
         <Pressable
           onPress={() => setShowStart(true)}
           accessibilityRole="button"
@@ -210,10 +217,10 @@ function EditForm({ task }: { task: Task }) {
           <Text className="flex-1 text-[15px] font-medium text-slate-800">{formatDateLabel(keyOf(start))}</Text>
           <Icon name="chevron-down" size={15} color={C.slate400} />
         </Pressable>
-        <View className={DIVIDER} />
+        <Divider />
 
         {/* ── Reminder / time / repeat / priority ── */}
-        <View className={DIVIDER} />
+        <Divider />
         {/* Reminder */}
         <View className="flex-row items-center gap-3 py-3">
           <View className="w-7 items-center justify-center">
@@ -228,12 +235,12 @@ function EditForm({ task }: { task: Task }) {
           <Switch
             value={reminder}
             onValueChange={setReminder}
-            trackColor={{ false: C.brand50, true: C.brand200 }}
-            thumbColor={reminder ? C.brand500 : C.white}
+            trackColor={{ false: theme.surface, true: theme.border }}
+            thumbColor={reminder ? theme.primary : C.white}
           />
         </View>
 
-        <View className={DIVIDER} />
+        <Divider />
         {/* Time */}
         <Pressable
           onPress={() => setShowTime(true)}
@@ -245,7 +252,10 @@ function EditForm({ task }: { task: Task }) {
             <Icon name="clock" size={17} color={C.slate400} />
           </View>
           <Text className="flex-1 text-[15px] font-medium text-slate-800">Time</Text>
-          <Text className={`text-[13px] font-bold ${time ? 'text-brand-900' : 'text-slate-400'}`}>
+          <Text
+            style={time ? { color: theme.textAccent } : undefined}
+            className={`text-[13px] font-bold ${time ? '' : 'text-slate-400'}`}
+          >
             {time ?? 'Set'}
           </Text>
           <Icon name="chevron-right" size={15} color={C.slate300} />
@@ -253,13 +263,13 @@ function EditForm({ task }: { task: Task }) {
 
         {time && (
           <>
-            <View className={DIVIDER} />
+            <Divider />
             {/* Duration — only meaningful once a start time exists. */}
             <DurationInput value={duration} onChange={setDuration} />
           </>
         )}
 
-        <View className={DIVIDER} />
+        <Divider />
         {/* Repeat */}
         <Pressable
           onPress={() => setShowRepeat(true)}
@@ -272,7 +282,8 @@ function EditForm({ task }: { task: Task }) {
           </View>
           <Text className="flex-1 text-[15px] font-medium text-slate-800">Repeat</Text>
           <Text
-            className={`text-[13px] font-bold text-right ${repeat.freq !== 'none' ? 'text-brand-900' : 'text-slate-400'}`}
+            style={repeat.freq !== 'none' ? { color: theme.textAccent } : undefined}
+            className={`text-[13px] font-bold text-right ${repeat.freq !== 'none' ? '' : 'text-slate-400'}`}
             numberOfLines={1}
           >
             {repeatLabelRule(repeat)}
@@ -280,10 +291,13 @@ function EditForm({ task }: { task: Task }) {
           <Icon name="chevron-right" size={15} color={C.slate300} />
         </Pressable>
 
-        <View className={DIVIDER} />
+        <Divider />
         {/* Priority */}
         <View className="py-3">
-          <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mb-2">
+          <Text
+            className="text-[10px] font-extrabold uppercase tracking-widest mb-2"
+            style={{ color: theme.textSoft }}
+          >
             Priority
           </Text>
           <View className="flex-row flex-wrap gap-2">
@@ -295,12 +309,14 @@ function EditForm({ task }: { task: Task }) {
                   onPress={() => setPriority(id)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
-                  className={`flex-row items-center gap-1 px-3 py-1.5 rounded-full ${
-                    on ? 'bg-brand-500' : 'bg-brand-50'
-                  }`}
+                  className="flex-row items-center gap-1 px-3 py-1.5 rounded-full"
+                  style={{ backgroundColor: on ? theme.primary : theme.surface }}
                 >
-                  <Icon name={PRIORITY_META[id].icon} size={12} color={on ? C.white : C.slate600} strokeWidth={2.4} />
-                  <Text className={`text-[13px] font-bold ${on ? 'text-white' : 'text-slate-500'}`}>
+                  <Icon name={PRIORITY_META[id].icon} size={12} color={on ? theme.onPrimary : C.slate600} strokeWidth={2.4} />
+                  <Text
+                    style={on ? { color: theme.onPrimary } : undefined}
+                    className={`text-[13px] font-bold ${on ? '' : 'text-slate-500'}`}
+                  >
                     {PRIORITY_META[id].label}
                   </Text>
                 </Pressable>
@@ -318,8 +334,10 @@ function EditForm({ task }: { task: Task }) {
           accessibilityRole="button"
           accessibilityLabel="Save changes"
         >
-          <Gradient colors={[C.brand500, C.brand900]} className="py-3.5 items-center">
-            <Text className="text-[15px] font-extrabold text-white">Save changes</Text>
+          <Gradient colors={theme.primaryGradient} className="py-3.5 items-center">
+            <Text className="text-[15px] font-extrabold" style={{ color: theme.gradientText }}>
+              Save changes
+            </Text>
           </Gradient>
         </Pressable>
       </View>

@@ -6,7 +6,14 @@
  * one transaction (data is tiny, so this is sub-ms on device).
  */
 import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
-import { DEFAULT_NOTIFICATIONS, DEFAULT_PROFILE, type NotificationPrefs, type ProfileSettings } from './settings';
+import {
+  DEFAULT_NOTIFICATIONS,
+  DEFAULT_PROFILE,
+  DEFAULT_THEME,
+  type NotificationPrefs,
+  type ProfileSettings,
+} from './settings';
+import { THEME_IDS, type ThemeId } from './theme';
 import {
   type CustomCategory,
   type Note,
@@ -29,9 +36,13 @@ interface TaskRow {
   priority: string;
   done: number;
   time: string | null;
+  duration: number | null;
   reminder: number;
   repeat: string | null;
   planOf: string | null;
+  mark: string | null;
+  mood: string | null;
+  num: number | null;
 }
 interface NoteRow {
   id: string;
@@ -108,6 +119,18 @@ const MIGRATIONS: Array<(db: SQLiteDatabase) => void> = [
       );
     `);
   },
+  // v1 → v2: tasks gained `duration`. Kept out of the v0 CREATE TABLE so this
+  // ALTER is the single source of truth for both fresh and existing installs.
+  (db) => {
+    db.execSync('ALTER TABLE tasks ADD COLUMN duration INTEGER;');
+  },
+  // v2 → v3: tasks gained the row "mark" (mark type + mood emoji + pie-fill
+  // progress, stored in the `num` column).
+  (db) => {
+    db.execSync('ALTER TABLE tasks ADD COLUMN mark TEXT;');
+    db.execSync('ALTER TABLE tasks ADD COLUMN mood TEXT;');
+    db.execSync('ALTER TABLE tasks ADD COLUMN num INTEGER;');
+  },
 ];
 
 let db: SQLiteDatabase | null = null;
@@ -145,9 +168,13 @@ const rowToTask = (r: TaskRow): Task => ({
   priority: r.priority as Priority,
   done: !!r.done,
   time: r.time ?? undefined,
+  duration: r.duration ?? undefined,
   reminder: !!r.reminder,
   repeat: parseJson<RepeatRule>(r.repeat),
   planOf: r.planOf ?? undefined,
+  mark: (r.mark as Task['mark']) ?? undefined,
+  mood: r.mood ?? undefined,
+  progress: r.num ?? undefined,
 });
 
 const rowToNote = (r: NoteRow): Note => ({
@@ -213,6 +240,7 @@ export function hydrateAll(): Hydrated {
     customCategories: [],
     profile: DEFAULT_PROFILE,
     notifications: DEFAULT_NOTIFICATIONS,
+    theme: DEFAULT_THEME,
     uidNext: 1,
     catNext: 1,
   });
@@ -226,6 +254,7 @@ export function hydrateAll(): Hydrated {
     const customCategories = database.getAllSync<CategoryRow>('SELECT * FROM categories ORDER BY rowid');
     const profileRow = database.getFirstSync<{ value: string }>("SELECT value FROM settings WHERE key = 'profile'");
     const notifRow = database.getFirstSync<{ value: string }>("SELECT value FROM settings WHERE key = 'notifications'");
+    const themeRow = database.getFirstSync<{ value: string }>("SELECT value FROM settings WHERE key = 'theme'");
 
     const hydratedTasks = tasks.map(rowToTask);
     const hydratedNotes = notes.map(rowToNote);
@@ -239,6 +268,7 @@ export function hydrateAll(): Hydrated {
       customCategories: hydratedCats,
       profile: profileRow ? (JSON.parse(profileRow.value) as ProfileSettings) : DEFAULT_PROFILE,
       notifications: notifRow ? (JSON.parse(notifRow.value) as NotificationPrefs) : DEFAULT_NOTIFICATIONS,
+      theme: themeRow && (THEME_IDS as readonly string[]).includes(themeRow.value) ? (themeRow.value as ThemeId) : DEFAULT_THEME,
       uidNext: nextUid(hydratedTasks, hydratedNotes, hydratedTemplates),
       catNext: nextCat(hydratedCats),
     };
@@ -259,7 +289,7 @@ export function persistAll(s: Snapshot): void {
       database.execSync('DELETE FROM tasks');
       for (const t of s.tasks) {
         database.runSync(
-          'INSERT INTO tasks (id, title, cat, start, end, priority, done, time, reminder, repeat, planOf) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO tasks (id, title, cat, start, end, priority, done, time, duration, reminder, repeat, planOf, mark, mood, num) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           t.id,
           t.title,
           t.cat,
@@ -268,9 +298,13 @@ export function persistAll(s: Snapshot): void {
           t.priority,
           t.done ? 1 : 0,
           t.time ?? null,
+          t.duration ?? null,
           t.reminder ? 1 : 0,
           t.repeat ? JSON.stringify(t.repeat) : null,
           t.planOf ?? null,
+          t.mark ?? null,
+          t.mood ?? null,
+          t.progress ?? null,
         );
       }
 
@@ -311,6 +345,7 @@ export function persistAll(s: Snapshot): void {
       database.execSync('DELETE FROM settings');
       database.runSync('INSERT INTO settings (key, value) VALUES (?, ?)', 'profile', JSON.stringify(s.profile));
       database.runSync('INSERT INTO settings (key, value) VALUES (?, ?)', 'notifications', JSON.stringify(s.notifications));
+      database.runSync('INSERT INTO settings (key, value) VALUES (?, ?)', 'theme', s.theme);
     });
   } catch {
     // Persistence failures must never break the UI — state stays in memory.

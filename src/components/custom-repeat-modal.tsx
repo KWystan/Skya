@@ -5,7 +5,9 @@
  */
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useEffect, useState } from 'react';
+import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 import { Icon } from './icon';
 import type { RepeatRule } from '@/utils/events';
 
@@ -34,6 +36,7 @@ export function CustomRepeatModal({
   onCancel(): void;
   onDone(rule: RepeatRule): void;
 }) {
+  const { theme } = useAppState();
   const [every, setEvery] = useState(1);
   const [days, setDays] = useState<number[]>([]);
 
@@ -63,7 +66,10 @@ export function CustomRepeatModal({
       <View className="flex-1 items-center justify-center bg-black/40 px-6">
         <Pressable className="absolute inset-0" onPress={onCancel} accessibilityLabel="Close" />
 
-        <View className="w-full max-w-sm bg-white rounded-3xl border border-brand-200/60 shadow-sm px-5 py-5">
+        <View
+          className="w-full max-w-sm rounded-3xl border shadow-sm px-5 py-5"
+          style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.6) }}
+        >
           <Text className="text-[17px] font-extrabold text-slate-800 text-center mb-4">Custom repeat</Text>
 
           {/* Repeat every N */}
@@ -72,9 +78,10 @@ export function CustomRepeatModal({
               onPress={() => setEvery((e) => Math.max(MIN_EVERY, e - 1))}
               accessibilityRole="button"
               accessibilityLabel="Decrease interval"
-              className="w-10 h-10 rounded-full bg-brand-50 items-center justify-center active:scale-90"
+              className="w-10 h-10 rounded-full items-center justify-center active:scale-90"
+              style={{ backgroundColor: theme.surface }}
             >
-              <Icon name="minus" size={16} color={C.brand900} strokeWidth={3} />
+              <Icon name="minus" size={16} color={theme.textAccent} strokeWidth={3} />
             </Pressable>
             <View className="items-center w-24">
               <Text className="text-[28px] font-extrabold text-slate-800">{every}</Text>
@@ -84,9 +91,10 @@ export function CustomRepeatModal({
               onPress={() => setEvery((e) => Math.min(MAX_EVERY, e + 1))}
               accessibilityRole="button"
               accessibilityLabel="Increase interval"
-              className="w-10 h-10 rounded-full bg-brand-50 items-center justify-center active:scale-90"
+              className="w-10 h-10 rounded-full items-center justify-center active:scale-90"
+              style={{ backgroundColor: theme.surface }}
             >
-              <Icon name="plus" size={16} color={C.brand900} strokeWidth={3} />
+              <Icon name="plus" size={16} color={theme.textAccent} strokeWidth={3} />
             </Pressable>
           </View>
 
@@ -103,11 +111,15 @@ export function CustomRepeatModal({
                   onPress={() => toggleDay(dow)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
-                  className={`w-10 h-10 rounded-full items-center justify-center ${
-                    on ? 'bg-brand-500' : 'bg-brand-50 border border-brand-200'
-                  }`}
+                  className={`w-10 h-10 rounded-full items-center justify-center ${on ? '' : 'border'}`}
+                  style={on
+                    ? { backgroundColor: theme.primary }
+                    : { backgroundColor: theme.surface, borderColor: theme.border }}
                 >
-                  <Text className={`text-[14px] font-extrabold ${on ? 'text-white' : 'text-slate-600'}`}>
+                  <Text
+                    style={on ? { color: theme.onPrimary } : undefined}
+                    className={`text-[14px] font-extrabold ${on ? '' : 'text-slate-600'}`}
+                  >
                     {label}
                   </Text>
                 </Pressable>
@@ -129,11 +141,14 @@ export function CustomRepeatModal({
             <Pressable
               onPress={done}
               accessibilityRole="button"
-              className={`bg-brand-500 px-5 py-2 rounded-full shadow-sm active:opacity-80 ${
+              className={`px-5 py-2 rounded-full shadow-sm active:opacity-80 ${
                 days.length === 0 ? 'opacity-40' : ''
               }`}
+              style={{ backgroundColor: theme.primary }}
             >
-              <Text className="text-[13px] font-extrabold text-white">Done</Text>
+              <Text className="text-[13px] font-extrabold" style={{ color: theme.onPrimary }}>
+                Done
+              </Text>
             </Pressable>
           </View>
         </View>

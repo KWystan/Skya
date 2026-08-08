@@ -13,6 +13,7 @@ import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-nati
 import { useAppState } from '@/hooks/use-app-state';
 import { LEAD_TIME_OPTIONS, type LeadTime } from '@/utils/settings';
 import { C } from '@/utils/colors';
+import { hexA, THEME_IDS, THEMES } from '@/utils/theme';
 import { type IconName } from '@/components/icon';
 import { Icon } from '@/components/icon';
 import { Gradient } from '@/components/gradient';
@@ -21,7 +22,10 @@ import { StatusPickerModal } from '@/components/status-picker-modal';
 import { TimePickerModal } from '@/components/time-picker-modal';
 
 /** Soft divider between flat settings rows. */
-const DIVIDER = 'h-px bg-brand-200/30';
+function Divider() {
+  const { theme } = useAppState();
+  return <View className="h-px" style={{ backgroundColor: hexA(theme.border, 0.3) }} />;
+}
 
 /** `"HH:MM"` → `"9:00 AM"` style label. */
 const fmtTime = (t: string): string => {
@@ -32,7 +36,7 @@ const fmtTime = (t: string): string => {
 };
 
 export function ProfileScreen() {
-  const { profile, notifications, updateProfile, updateNotifications, showToast } = useAppState();
+  const { profile, notifications, updateProfile, updateNotifications, showToast, theme } = useAppState();
 
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
@@ -50,7 +54,7 @@ export function ProfileScreen() {
         </Text>
 
         {/* ── Identity (single unified card) ── */}
-        <View className="bg-white rounded-3xl shadow-sm overflow-hidden">
+        <View className="rounded-3xl shadow-sm overflow-hidden" style={{ backgroundColor: theme.card }}>
           <View className="flex-row items-center gap-3 px-4 py-4">
             <Pressable
               onPress={() => setAvatarOpen(true)}
@@ -59,13 +63,13 @@ export function ProfileScreen() {
               className="active:opacity-80"
             >
               <Gradient
-                colors={[C.brand500, C.brand900]}
+                colors={theme.primaryGradient}
                 className="w-14 h-14 rounded-full items-center justify-center"
               >
                 {profile.avatar ? (
-                  <Text className="text-white text-xl">{profile.avatar}</Text>
+                  <Text className="text-xl" style={{ color: theme.gradientText }}>{profile.avatar}</Text>
                 ) : (
-                  <Text className="text-white text-xl font-extrabold">{initial}</Text>
+                  <Text className="text-xl font-extrabold" style={{ color: theme.gradientText }}>{initial}</Text>
                 )}
               </Gradient>
             </Pressable>
@@ -84,14 +88,15 @@ export function ProfileScreen() {
                 onPress={() => setStatusOpen(true)}
                 accessibilityRole="button"
                 accessibilityLabel="Set status"
-                className="self-start flex-row items-center gap-1.5 bg-brand-50 rounded-full px-2 py-0.5 mt-1.5 active:opacity-70"
+                className="self-start flex-row items-center gap-1.5 rounded-full px-2 py-0.5 mt-1.5 active:opacity-70"
+                style={{ backgroundColor: theme.surface }}
               >
                 <View
                   className={`w-1.5 h-1.5 rounded-full ${
                     profile.status ? 'bg-emerald-400' : 'bg-slate-400'
                   }`}
                 />
-                <Text className="text-xs font-semibold text-brand-900">
+                <Text className="text-xs font-semibold" style={{ color: theme.textAccent }}>
                   {profile.status || 'Set status'}
                 </Text>
               </Pressable>
@@ -100,7 +105,7 @@ export function ProfileScreen() {
             <Icon name="chevron-right" size={16} color={C.slate300} strokeWidth={2.4} />
           </View>
 
-          <View className={DIVIDER} />
+          <Divider />
           <View className="flex-row items-center gap-1.5 px-4 py-3">
             <Icon name="check" size={12} color={C.emerald400} strokeWidth={3} />
             <Text className="text-xs font-medium text-slate-400">
@@ -118,7 +123,7 @@ export function ProfileScreen() {
           value={notifications.dailyDigest}
           onValueChange={(v) => updateNotifications({ dailyDigest: v })}
         />
-        <View className={DIVIDER} />
+        <Divider />
         <ToggleRow
           icon="bell"
           title="Task reminders"
@@ -128,14 +133,14 @@ export function ProfileScreen() {
         />
         {notifications.taskReminders && (
           <>
-            <View className={DIVIDER} />
+            <Divider />
             <LeadTimeRow
               value={notifications.leadTime}
               onChange={(id) => updateNotifications({ leadTime: id })}
             />
           </>
         )}
-        <View className={DIVIDER} />
+        <Divider />
         <ToggleRow
           icon="repeat"
           title="Repeating-note nudges"
@@ -143,7 +148,7 @@ export function ProfileScreen() {
           value={notifications.noteNudges}
           onValueChange={(v) => updateNotifications({ noteNudges: v })}
         />
-        <View className={DIVIDER} />
+        <Divider />
         <ToggleRow
           icon="moon"
           title="Quiet hours"
@@ -153,7 +158,7 @@ export function ProfileScreen() {
         />
         {qh.enabled && (
           <>
-            <View className={DIVIDER} />
+            <Divider />
             <QuietHoursRow
               start={fmtTime(qh.start)}
               end={fmtTime(qh.end)}
@@ -163,20 +168,24 @@ export function ProfileScreen() {
           </>
         )}
 
+        {/* ── Theme (switcher) ── */}
+        <SectionHeader>Theme</SectionHeader>
+        <ThemeRow />
+
         {/* ── About (footer) ── */}
         <SectionHeader>About</SectionHeader>
         <FooterRow label="Version" value="1.0.0" />
-        <View className={DIVIDER} />
+        <Divider />
         <FooterRow label="Privacy Policy" onPress={() => showToast('Coming soon')} />
-        <View className={DIVIDER} />
+        <Divider />
         <FooterRow label="Terms of Service" onPress={() => showToast('Coming soon')} />
 
         {/* ── Data (footer) ── */}
         <SectionHeader>Data</SectionHeader>
         <FooterRow label="Export my data" onPress={() => showToast('Coming soon')} />
-        <View className={DIVIDER} />
+        <Divider />
         <FooterRow label="Clear cache" onPress={() => showToast('Cache cleared ✓')} />
-        <View className={DIVIDER} />
+        <Divider />
         <FooterRow label="Delete account" danger onPress={() => showToast('Prototype — nothing deleted')} />
       </ScrollView>
 
@@ -224,10 +233,44 @@ export function ProfileScreen() {
 
 /** Uppercase micro-header for each settings section. */
 function SectionHeader({ children }: { children: string }) {
+  const { theme } = useAppState();
   return (
-    <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mb-3 mt-6">
+    <Text
+      className="text-[10px] font-extrabold uppercase tracking-widest mb-3 mt-6"
+      style={{ color: theme.textSoft }}
+    >
       {children}
     </Text>
+  );
+}
+
+/** Theme switcher — a row of round swatches; tapping applies the theme instantly. */
+function ThemeRow() {
+  const { themeId, setTheme } = useAppState();
+  return (
+    <View className="flex-row gap-4 px-4 py-1">
+      {THEME_IDS.map((id) => {
+        const t = THEMES[id];
+        const on = themeId === id;
+        return (
+          <Pressable
+            key={id}
+            onPress={() => setTheme(id)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            className="items-center gap-1.5 active:scale-95"
+          >
+            <View
+              className="w-12 h-12 rounded-full border-2 items-center justify-center"
+              style={{ backgroundColor: t.swatch, borderColor: on ? t.primary : 'transparent' }}
+            >
+              {on && <Icon name="check" size={20} color={t.primary} strokeWidth={3} />}
+            </View>
+            <Text className="text-[11px] font-bold text-slate-600">{t.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -245,6 +288,7 @@ function ToggleRow({
   value: boolean;
   onValueChange(v: boolean): void;
 }) {
+  const { theme } = useAppState();
   return (
     <View className="flex-row items-center gap-3 px-4 py-3">
       <View className="w-7 items-center justify-center">
@@ -257,7 +301,7 @@ function ToggleRow({
       <Switch
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ false: C.brand50, true: C.brand500 }}
+        trackColor={{ false: theme.surface, true: theme.primary }}
         thumbColor={C.white}
         accessibilityLabel={title}
       />
@@ -267,6 +311,7 @@ function ToggleRow({
 
 /** Indented lead-time chips under "Task reminders". */
 function LeadTimeRow({ value, onChange }: { value: LeadTime; onChange(id: LeadTime): void }) {
+  const { theme } = useAppState();
   return (
     <View className="px-4 pl-14 py-3">
       <Text className="text-[11px] font-bold text-slate-400 mb-2">Lead time</Text>
@@ -279,11 +324,13 @@ function LeadTimeRow({ value, onChange }: { value: LeadTime; onChange(id: LeadTi
               onPress={() => onChange(o.id)}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              className={`px-3 py-1.5 rounded-full active:scale-95 ${
-                on ? 'bg-brand-500' : 'bg-brand-50'
-              }`}
+              className="px-3 py-1.5 rounded-full active:scale-95"
+              style={{ backgroundColor: on ? theme.primary : theme.surface }}
             >
-              <Text className={`text-[11px] font-bold ${on ? 'text-white' : 'text-brand-900'}`}>
+              <Text
+                style={on ? { color: theme.onPrimary } : { color: theme.textAccent }}
+                className="text-[11px] font-bold"
+              >
                 {o.label}
               </Text>
             </Pressable>
@@ -318,14 +365,16 @@ function QuietHoursRow({
 
 /** Small pill that opens the time picker. */
 function TimeChip({ label, onPress }: { label: string; onPress(): void }) {
+  const { theme } = useAppState();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`Change time to ${label}`}
-      className="bg-brand-50 rounded-full px-3 py-1.5 active:opacity-70"
+      className="rounded-full px-3 py-1.5 active:opacity-70"
+      style={{ backgroundColor: theme.surface }}
     >
-      <Text className="text-[11px] font-bold text-brand-900">{label}</Text>
+      <Text className="text-[11px] font-bold" style={{ color: theme.textAccent }}>{label}</Text>
     </Pressable>
   );
 }

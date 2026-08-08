@@ -5,7 +5,9 @@
  */
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useEffect, useState } from 'react';
+import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 import { AVATAR_OPTIONS } from '@/utils/settings';
 import { Gradient } from './gradient';
 
@@ -24,6 +26,7 @@ export function AvatarPickerModal({
   onCancel(): void;
   onConfirm(avatar: string): void;
 }) {
+  const { theme } = useAppState();
   const [draft, setDraft] = useState(current);
 
   // Reset the picker each time it opens, anchored to the current avatar.
@@ -44,7 +47,10 @@ export function AvatarPickerModal({
       <View className="flex-1 items-center justify-center bg-black/40 px-6">
         <Pressable className="absolute inset-0" onPress={onCancel} accessibilityLabel="Close" />
 
-        <View className="w-full max-w-sm bg-white rounded-3xl border border-brand-200/60 shadow-sm px-5 py-4">
+        <View
+          className="w-full max-w-sm rounded-3xl border shadow-sm px-5 py-4"
+          style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.6) }}
+        >
           <Text className="text-[17px] font-extrabold text-slate-800 text-center mb-3">Pick an avatar</Text>
 
           <View className="flex-row flex-wrap justify-center gap-3">
@@ -57,18 +63,16 @@ export function AvatarPickerModal({
                   accessibilityRole="button"
                   accessibilityLabel={a === '' ? 'Initial letter' : `Avatar ${a}`}
                   accessibilityState={{ selected: on }}
-                  className={`w-14 h-14 rounded-full items-center justify-center border-2 ${
-                    on ? 'border-brand-900' : 'border-transparent'
-                  }`}
+                  style={{ borderWidth: 2, borderColor: on ? theme.textAccent : 'transparent' }}
                 >
                   <Gradient
-                    colors={[C.brand500, C.brand900]}
+                    colors={theme.primaryGradient}
                     className="w-12 h-12 rounded-full items-center justify-center"
                   >
                     {a === '' ? (
-                      <Text className="text-white text-xl font-extrabold">{initial}</Text>
+                      <Text className="text-xl font-extrabold" style={{ color: theme.gradientText }}>{initial}</Text>
                     ) : (
-                      <Text className="text-white text-xl">{a}</Text>
+                      <Text className="text-xl" style={{ color: theme.gradientText }}>{a}</Text>
                     )}
                   </Gradient>
                 </Pressable>
@@ -83,9 +87,12 @@ export function AvatarPickerModal({
             <Pressable
               onPress={() => onConfirm(draft)}
               accessibilityRole="button"
-              className="bg-brand-500 px-5 py-2 rounded-full shadow-sm active:opacity-80"
+              className="px-5 py-2 rounded-full shadow-sm active:opacity-80"
+              style={{ backgroundColor: theme.primary }}
             >
-              <Text className="text-[13px] font-extrabold text-white">OK</Text>
+              <Text className="text-[13px] font-extrabold" style={{ color: theme.onPrimary }}>
+                OK
+              </Text>
             </Pressable>
           </View>
         </View>

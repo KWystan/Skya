@@ -11,11 +11,12 @@ import { useAppState } from '@/hooks/use-app-state';
 import { MONTHS } from '@/utils/date';
 import { STATUS_OPTIONS } from '@/utils/settings';
 import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 import { Gradient } from '@/components/gradient';
 import { Icon } from '@/components/icon';
 
 export function MonthSelector() {
-  const { viewY, viewM, changeMonth, jumpToday, setViewMonth, profile } = useAppState();
+  const { viewY, viewM, changeMonth, jumpToday, setViewMonth, profile, theme } = useAppState();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [popYear, setPopYear] = useState(viewY);
@@ -53,7 +54,8 @@ export function MonthSelector() {
               onPress={() => router.push('/profile')}
               accessibilityRole="button"
               accessibilityLabel="Set status"
-              className="flex-row items-center gap-1.5 bg-white border border-brand-200 px-3 py-2 rounded-full active:scale-95 shadow-sm"
+              className="flex-row items-center gap-1.5 bg-white border px-3 py-2 rounded-full active:scale-95 shadow-sm"
+              style={{ borderColor: theme.border }}
             >
               <View className={`w-2 h-2 rounded-full ${status.dot}`} />
               <Text className="text-xs font-extrabold text-slate-600">{status.label}</Text>
@@ -62,9 +64,10 @@ export function MonthSelector() {
           <Pressable
             onPress={jumpToday}
             accessibilityRole="button"
-            className="text-xs font-extrabold text-brand-900 bg-brand-50 px-3.5 py-2 rounded-full active:scale-95 shadow-sm"
+            className="px-3.5 py-2 rounded-full active:scale-95 shadow-sm"
+            style={{ backgroundColor: theme.surface }}
           >
-            <Text className="text-xs font-extrabold text-brand-900">Today</Text>
+            <Text className="text-xs font-extrabold" style={{ color: theme.textAccent }}>Today</Text>
           </Pressable>
         </View>
       </View>
@@ -76,24 +79,29 @@ export function MonthSelector() {
             onPress={() => setOpen(false)}
             className="absolute -top-64 -left-64 w-[9999px] h-[9999px]"
           />
-          <View className="absolute left-0 top-10 w-[264px] bg-white rounded-3xl shadow-xl border border-brand-200 p-4 z-40">
+          <View
+            className="absolute left-0 top-10 w-[264px] rounded-3xl shadow-xl border p-4 z-40"
+            style={{ backgroundColor: theme.card, borderColor: theme.border }}
+          >
             <View className="flex-row items-center justify-between mb-3">
               <Pressable
                 onPress={() => setPopYear((y) => y - 1)}
                 accessibilityRole="button"
                 accessibilityLabel="Previous year"
-                className="w-8 h-8 rounded-full bg-brand-50 items-center justify-center active:scale-90"
+                className="w-8 h-8 rounded-full items-center justify-center active:scale-90"
+                style={{ backgroundColor: theme.surface }}
               >
-                <Text className="text-brand-900 font-bold text-base">‹</Text>
+                <Text className="font-bold text-base" style={{ color: theme.textAccent }}>‹</Text>
               </Pressable>
               <Text className="text-[15px] font-extrabold text-slate-800">{popYear}</Text>
               <Pressable
                 onPress={() => setPopYear((y) => y + 1)}
                 accessibilityRole="button"
                 accessibilityLabel="Next year"
-                className="w-8 h-8 rounded-full bg-brand-50 items-center justify-center active:scale-90"
+                className="w-8 h-8 rounded-full items-center justify-center active:scale-90"
+                style={{ backgroundColor: theme.surface }}
               >
-                <Text className="text-brand-900 font-bold text-base">›</Text>
+                <Text className="font-bold text-base" style={{ color: theme.textAccent }}>›</Text>
               </Pressable>
             </View>
 
@@ -112,11 +120,16 @@ export function MonthSelector() {
                       className="rounded-xl overflow-hidden"
                     >
                       {cur ? (
-                        <Gradient colors={[C.brand500, C.brand900]} className="py-2 items-center">
-                          <Text className="text-white text-xs font-extrabold">{m}</Text>
+                        <Gradient colors={theme.primaryGradient} className="py-2 items-center">
+                          <Text className="text-xs font-extrabold" style={{ color: theme.gradientText }}>
+                            {m}
+                          </Text>
                         </Gradient>
                       ) : (
-                        <View className="py-2 items-center rounded-xl bg-brand-50/70">
+                        <View
+                          className="py-2 items-center rounded-xl"
+                          style={{ backgroundColor: hexA(theme.surface, 0.7) }}
+                        >
                           <Text className="text-slate-600 text-xs font-extrabold">{m}</Text>
                         </View>
                       )}
@@ -132,9 +145,10 @@ export function MonthSelector() {
                 setOpen(false);
               }}
               accessibilityRole="button"
-              className="mt-3 w-full py-2 rounded-xl bg-brand-50 items-center active:scale-95"
+              className="mt-3 w-full py-2 rounded-xl items-center active:scale-95"
+              style={{ backgroundColor: theme.surface }}
             >
-              <Text className="text-brand-900 text-xs font-extrabold">
+              <Text className="text-xs font-extrabold" style={{ color: theme.textAccent }}>
                 Jump to today · {MONTHS[today.getMonth()]} {today.getFullYear()}
               </Text>
             </Pressable>
@@ -146,12 +160,14 @@ export function MonthSelector() {
 }
 
 function NavArrow({ onPress, label, glyph }: { onPress(): void; label: string; glyph: string }) {
+  const { theme } = useAppState();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      className="w-8 h-8 rounded-full bg-white border border-brand-200 items-center justify-center shadow-sm active:scale-90"
+      className="w-8 h-8 rounded-full bg-white border items-center justify-center shadow-sm active:scale-90"
+      style={{ borderColor: theme.border }}
     >
       <Text className="text-slate-500 font-bold text-base leading-none">{glyph}</Text>
     </Pressable>

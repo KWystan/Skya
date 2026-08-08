@@ -5,8 +5,15 @@
  * and what tsc typechecks, so it must export the same surface as a no-op —
  * keeping expo-sqlite out of the web bundle entirely.
  */
-import { DEFAULT_NOTIFICATIONS, DEFAULT_PROFILE, type NotificationPrefs, type ProfileSettings } from './settings';
+import {
+  DEFAULT_NOTIFICATIONS,
+  DEFAULT_PROFILE,
+  DEFAULT_THEME,
+  type NotificationPrefs,
+  type ProfileSettings,
+} from './settings';
 import { type CustomCategory, type Note, type Task, type TaskTemplate } from './events';
+import type { ThemeId } from './theme';
 
 /** Everything the app persists — mirrors the data slices of AppState. */
 export interface Snapshot {
@@ -16,6 +23,8 @@ export interface Snapshot {
   customCategories: CustomCategory[];
   profile: ProfileSettings;
   notifications: NotificationPrefs;
+  /** Active theme id (`sky` | `classic`). */
+  theme: ThemeId;
 }
 
 /** `hydrateAll()` result: the persisted snapshot plus the next free id counters. */
@@ -35,6 +44,7 @@ export function hydrateAll(): Hydrated {
     customCategories: [],
     profile: DEFAULT_PROFILE,
     notifications: DEFAULT_NOTIFICATIONS,
+    theme: DEFAULT_THEME,
     uidNext: 1,
     catNext: 1,
   };

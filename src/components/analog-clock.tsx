@@ -7,6 +7,7 @@
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
+import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
 
 const SIZE = 260;
@@ -33,6 +34,7 @@ export function AnalogClock({
   onChange(next: ClockTime): void;
 }) {
   const { hour, minute } = value;
+  const { theme } = useAppState();
   // Which hand is being dragged (null until the first touch). A ref keeps the
   // move handler from reading a stale `grab` during the same gesture.
   const grabRef = useRef<Hand | null>(null);
@@ -103,7 +105,7 @@ export function AnalogClock({
     >
       <Svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} pointerEvents="none">
         {/* Face */}
-        <Circle cx={CX} cy={CY} r={R} fill="#FFFFFF" stroke={C.brand200} strokeWidth={1.5} />
+        <Circle cx={CX} cy={CY} r={R} fill="#FFFFFF" stroke={theme.border} strokeWidth={1.5} />
 
         {/* Hour ticks + numbers */}
         {Array.from({ length: 12 }, (_, i) => {
@@ -150,7 +152,7 @@ export function AnalogClock({
           y1={CY}
           x2={CX + Math.sin(minuteRad) * MINUTE_LEN}
           y2={CY - Math.cos(minuteRad) * MINUTE_LEN}
-          stroke={grab === 'minute' ? C.brand500 : C.slate300}
+          stroke={grab === 'minute' ? theme.primary : C.slate300}
           strokeWidth={grab === 'minute' ? 4.5 : 3}
           strokeLinecap="round"
         />
@@ -161,7 +163,7 @@ export function AnalogClock({
           y1={CY}
           x2={CX + Math.sin(hourRad) * HOUR_LEN}
           y2={CY - Math.cos(hourRad) * HOUR_LEN}
-          stroke={grab === 'hour' ? C.brand500 : C.slate300}
+          stroke={grab === 'hour' ? theme.primary : C.slate300}
           strokeWidth={grab === 'hour' ? 5 : 3.5}
           strokeLinecap="round"
         />

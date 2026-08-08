@@ -6,6 +6,8 @@
 
 /* ── Account identity ─────────────────────────────────────────────────────── */
 
+import type { ThemeId } from './theme';
+
 export interface ProfileSettings {
   /** Display name shown in the home greeting. */
   name: string;
@@ -78,3 +80,6 @@ export const DEFAULT_NOTIFICATIONS: NotificationPrefs = {
   quietHours: { enabled: false, start: '22:00', end: '07:00' },
   leadTime: '30m',
 };
+
+/** Default theme id — the Sky palette is the app's default look. */
+export const DEFAULT_THEME: ThemeId = 'sky';

@@ -9,30 +9,50 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppStateProvider } from '@/hooks/use-app-state';
+import { AppStateProvider, useAppState } from '@/hooks/use-app-state';
 import { BottomNav } from '@/components/bottom-nav';
 import { TaskSheet } from '@/components/task-sheet';
 import { Toast } from '@/components/toast';
+
+/** Static size/position/opacity for the four decorative blobs (color is themed). */
+const BLOB_CLASSES = [
+  'absolute -top-24 -left-20 w-80 h-80 rounded-full opacity-25',
+  'absolute top-1/3 -right-24 w-96 h-96 rounded-full opacity-20',
+  'absolute -bottom-28 -left-16 w-[28rem] h-[28rem] rounded-full opacity-20',
+  'absolute top-8 right-8 w-36 h-36 rounded-full opacity-30',
+] as const;
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppStateProvider>
-        <View className="flex-1 bg-[#FAF6F3]">
-          <StatusBar style="dark" />
-
-          {/* Organic warm blobs (pink / peach / lavender at low opacity). */}
-          <View pointerEvents="none" className="absolute inset-0 -z-10">
-            <View className="absolute -top-24 -left-20 w-80 h-80 rounded-full opacity-25 bg-[#FCE7F3]" />
-            <View className="absolute top-1/3 -right-24 w-96 h-96 rounded-full opacity-20 bg-[#FFF7ED]" />
-            <View className="absolute -bottom-28 -left-16 w-[28rem] h-[28rem] rounded-full opacity-20 bg-[#EDE9FE]" />
-            <View className="absolute top-8 right-8 w-36 h-36 rounded-full opacity-30 bg-[#FFE4E6]" />
-          </View>
-
-          <AppChrome />
-        </View>
+        <ThemedCanvas />
       </AppStateProvider>
     </SafeAreaProvider>
+  );
+}
+
+/**
+ * Canvas + chrome. Reads the active theme from app state — MUST be a child of
+ * <AppStateProvider> (RootLayout's own body can't call useAppState), so the
+ * themed background reaches every route edge-to-edge behind the transparent
+ * Stack.
+ */
+function ThemedCanvas() {
+  const { theme } = useAppState();
+  return (
+    <View className="flex-1" style={{ backgroundColor: theme.bg }}>
+      <StatusBar style="dark" />
+
+      {/* Organic blobs (soft pastels at low opacity, tinted per theme). */}
+      <View pointerEvents="none" className="absolute inset-0 -z-10">
+        {theme.blobs.map((color, i) => (
+          <View key={i} className={BLOB_CLASSES[i]} style={{ backgroundColor: color }} />
+        ))}
+      </View>
+
+      <AppChrome />
+    </View>
   );
 }
 

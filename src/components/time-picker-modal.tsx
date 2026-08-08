@@ -8,7 +8,9 @@
  */
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useEffect, useState } from 'react';
+import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 import { AnalogClock, type ClockTime } from './analog-clock';
 
 const SUGGESTIONS = [
@@ -33,6 +35,7 @@ export function TimePickerModal({
   onCancel(): void;
   onConfirm(t: string): void;
 }) {
+  const { theme } = useAppState();
   const [hour, setHour] = useState(9);
   const [minute, setMinute] = useState(0);
   // Raw field text, kept separate from the canonical time so typing never
@@ -94,13 +97,19 @@ export function TimePickerModal({
         <View className="flex-1 items-center justify-center bg-black/40 px-6">
           <Pressable className="absolute inset-0" onPress={onCancel} accessibilityLabel="Close" />
 
-          <View className="w-full max-w-sm bg-white rounded-3xl border border-brand-200/60 shadow-sm px-5 py-4">
+          <View
+            className="w-full max-w-sm rounded-3xl border shadow-sm px-5 py-4"
+            style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.6) }}
+          >
             <Text className="text-[17px] font-extrabold text-slate-800 text-center mb-3">Set a time</Text>
 
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               {/* Digital readout + AM/PM */}
               <View className="flex-row items-center justify-center gap-4">
-                <View className="flex-row items-center bg-white rounded-2xl border border-brand-200/60 shadow-sm px-3 py-1.5">
+                <View
+                  className="flex-row items-center bg-white rounded-2xl border shadow-sm px-3 py-1.5"
+                  style={{ borderColor: hexA(theme.border, 0.6) }}
+                >
                   <TextInput
                     value={hourText}
                     onChangeText={(t) => setHourText(t.replace(/[^\d]/g, '').slice(0, 2))}
@@ -121,18 +130,20 @@ export function TimePickerModal({
                 </View>
 
                 {/* AM / PM */}
-                <View className="flex-row rounded-full bg-brand-50 p-1 gap-1">
+                <View className="flex-row rounded-full p-1 gap-1" style={{ backgroundColor: theme.surface }}>
                   {(['AM', 'PM'] as const).map((m) => (
                     <Pressable
                       key={m}
                       onPress={() => setMeridian(m)}
                       accessibilityRole="button"
                       accessibilityState={{ selected: ampm === m }}
-                      className={`px-3.5 py-2 rounded-full ${
-                        ampm === m ? 'bg-brand-500' : ''
-                      }`}
+                      className="px-3.5 py-2 rounded-full"
+                      style={ampm === m ? { backgroundColor: theme.primary } : undefined}
                     >
-                      <Text className={`text-[12px] font-extrabold ${ampm === m ? 'text-white' : 'text-brand-900'}`}>
+                      <Text
+                        style={ampm === m ? { color: theme.onPrimary } : { color: theme.textAccent }}
+                        className="text-[12px] font-extrabold"
+                      >
                         {m}
                       </Text>
                     </Pressable>
@@ -157,11 +168,15 @@ export function TimePickerModal({
                       onPress={() => setTime({ hour: s.hour, minute: s.minute })}
                       accessibilityRole="button"
                       accessibilityState={{ selected: on }}
-                      className={`px-3 py-1.5 rounded-full ${
-                        on ? 'bg-brand-500' : 'bg-brand-50 border border-brand-200'
-                      }`}
+                      className={`px-3 py-1.5 rounded-full ${on ? '' : 'border'}`}
+                      style={on
+                        ? { backgroundColor: theme.primary }
+                        : { backgroundColor: theme.surface, borderColor: theme.border }}
                     >
-                      <Text className={`text-[12px] font-bold ${on ? 'text-white' : 'text-brand-900'}`}>
+                      <Text
+                        style={on ? { color: theme.onPrimary } : { color: theme.textAccent }}
+                        className="text-[12px] font-bold"
+                      >
                         {s.label}
                       </Text>
                     </Pressable>
@@ -180,9 +195,12 @@ export function TimePickerModal({
                     onConfirm(`${pad(h)}:${pad(m)}`);
                   }}
                   accessibilityRole="button"
-                  className="bg-brand-500 px-5 py-2 rounded-full shadow-sm active:opacity-80"
+                  className="px-5 py-2 rounded-full shadow-sm active:opacity-80"
+                  style={{ backgroundColor: theme.primary }}
                 >
-                  <Text className="text-[13px] font-extrabold text-white">OK</Text>
+                  <Text className="text-[13px] font-extrabold" style={{ color: theme.onPrimary }}>
+                    OK
+                  </Text>
                 </Pressable>
               </View>
             </ScrollView>

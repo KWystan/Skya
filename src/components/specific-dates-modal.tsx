@@ -6,7 +6,9 @@
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { DOW, MONTHS, daysInMonth, keyOf, makeKey, parseKey } from '@/utils/date';
+import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 import { Icon } from './icon';
 
 export function SpecificDatesModal({
@@ -21,6 +23,7 @@ export function SpecificDatesModal({
   onCancel(): void;
   onDone(dates: string[]): void;
 }) {
+  const { theme } = useAppState();
   const [viewY, setViewY] = useState(() => new Date().getFullYear());
   const [viewM, setViewM] = useState(() => new Date().getMonth());
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -86,7 +89,10 @@ export function SpecificDatesModal({
       <View className="flex-1 items-center justify-center bg-black/40 px-6">
         <Pressable className="absolute inset-0" onPress={onCancel} accessibilityLabel="Close" />
 
-        <View className="w-full max-w-sm bg-white rounded-3xl border border-brand-200/60 shadow-sm px-5 py-4">
+        <View
+          className="w-full max-w-sm rounded-3xl border shadow-sm px-5 py-4"
+          style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.6) }}
+        >
           <Text className="text-[17px] font-extrabold text-slate-800 text-center mb-2">Select dates</Text>
 
           {/* Month header */}
@@ -95,9 +101,10 @@ export function SpecificDatesModal({
               onPress={() => go(-1)}
               accessibilityRole="button"
               accessibilityLabel="Previous month"
-              className="w-9 h-9 rounded-full bg-brand-50 items-center justify-center active:scale-90"
+              className="w-9 h-9 rounded-full items-center justify-center active:scale-90"
+              style={{ backgroundColor: theme.surface }}
             >
-              <Icon name="chevron-left" size={16} color={C.brand900} />
+              <Icon name="chevron-left" size={16} color={theme.textAccent} />
             </Pressable>
             <Text className="text-[15px] font-extrabold text-slate-800">
               {MONTHS[viewM]} {viewY}
@@ -106,9 +113,10 @@ export function SpecificDatesModal({
               onPress={() => go(1)}
               accessibilityRole="button"
               accessibilityLabel="Next month"
-              className="w-9 h-9 rounded-full bg-brand-50 items-center justify-center active:scale-90"
+              className="w-9 h-9 rounded-full items-center justify-center active:scale-90"
+              style={{ backgroundColor: theme.surface }}
             >
-              <Icon name="chevron-right" size={16} color={C.brand900} />
+              <Icon name="chevron-right" size={16} color={theme.textAccent} />
             </Pressable>
           </View>
 
@@ -133,14 +141,24 @@ export function SpecificDatesModal({
                     accessibilityRole="button"
                     accessibilityState={{ selected: selected.has(k) }}
                     accessibilityLabel={k}
-                    className={`flex-1 rounded-xl items-center justify-center ${
-                      selected.has(k) ? 'bg-brand-500' : k === todayK ? 'bg-brand-50' : ''
-                    }`}
+                    className="flex-1 rounded-xl items-center justify-center"
+                    style={{
+                      backgroundColor: selected.has(k)
+                        ? theme.primary
+                        : k === todayK
+                          ? theme.surface
+                          : undefined,
+                    }}
                   >
                     <Text
-                      className={`text-[13px] font-bold ${
-                        selected.has(k) ? 'text-white' : k === todayK ? 'text-brand-900' : 'text-slate-600'
-                      }`}
+                      style={
+                        selected.has(k)
+                          ? { color: theme.onPrimary }
+                          : k === todayK
+                            ? { color: theme.textAccent }
+                            : undefined
+                      }
+                      className={`text-[13px] font-bold ${selected.has(k) || k === todayK ? '' : 'text-slate-600'}`}
                     >
                       {Number(k.slice(-2))}
                     </Text>
@@ -150,7 +168,10 @@ export function SpecificDatesModal({
             )}
           </View>
 
-          <Text className={`text-[11px] font-bold text-center mt-3 ${selected.size === 0 ? 'text-amber-500' : 'text-brand-500'}`}>
+          <Text
+            className={`text-[11px] font-bold text-center mt-3 ${selected.size === 0 ? 'text-amber-500' : ''}`}
+            style={selected.size === 0 ? undefined : { color: theme.textSoft }}
+          >
             {selected.size === 0 ? 'Pick at least one date' : `${selected.size} selected`}
           </Text>
 
@@ -176,11 +197,14 @@ export function SpecificDatesModal({
             <Pressable
               onPress={done}
               accessibilityRole="button"
-              className={`bg-brand-500 px-5 py-2 rounded-full shadow-sm active:opacity-80 ${
+              className={`px-5 py-2 rounded-full shadow-sm active:opacity-80 ${
                 selected.size === 0 ? 'opacity-40' : ''
               }`}
+              style={{ backgroundColor: theme.primary }}
             >
-              <Text className="text-[13px] font-extrabold text-white">Done</Text>
+              <Text className="text-[13px] font-extrabold" style={{ color: theme.onPrimary }}>
+                Done
+              </Text>
             </Pressable>
           </View>
         </View>

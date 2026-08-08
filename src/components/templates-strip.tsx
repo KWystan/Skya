@@ -17,7 +17,7 @@ export function TemplatesStrip({
   onApply(t: TaskTemplate): void;
   onNew(): void;
 }) {
-  const { templates, catStyle } = useAppState();
+  const { templates, catStyle, theme } = useAppState();
 
   if (templates.length === 0) return null;
 
@@ -52,7 +52,7 @@ export function TemplatesStrip({
           accessibilityLabel="New template"
           className="w-8 h-8 rounded-full bg-white items-center justify-center active:scale-90 shadow-sm"
         >
-          <Icon name="plus" size={15} color={C.brand900} strokeWidth={2.6} />
+          <Icon name="plus" size={15} color={theme.textAccent} strokeWidth={2.6} />
         </Pressable>
       </ScrollView>
     </View>

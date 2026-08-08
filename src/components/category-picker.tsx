@@ -8,6 +8,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 import { Icon } from './icon';
 
 export function CategoryPicker({
@@ -20,7 +21,7 @@ export function CategoryPicker({
   /** Compact pill trigger (dot + label + chevron) for inline rows. */
   compact?: boolean;
 }) {
-  const { categories, catStyle, addCategory } = useAppState();
+  const { categories, catStyle, addCategory, theme } = useAppState();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
@@ -38,7 +39,10 @@ export function CategoryPicker({
   return (
     <View className="relative">
       {!compact && (
-        <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500 mt-5 mb-2">Category</Text>
+        <Text
+          className="text-[10px] font-extrabold uppercase tracking-widest mt-5 mb-2"
+          style={{ color: theme.textSoft }}
+        >Category</Text>
       )}
       <Pressable
         onPress={() => setOpen((v) => !v)}
@@ -59,7 +63,8 @@ export function CategoryPicker({
           </View>
         )}
         <Text
-          className={compact ? 'text-[13px] font-bold text-brand-900' : 'flex-1 text-[15px] font-medium text-slate-800'}
+          className={compact ? 'text-[13px] font-bold' : 'flex-1 text-[15px] font-medium text-slate-800'}
+          style={compact ? { color: theme.textAccent } : undefined}
         >
           {catStyle(value).label}
         </Text>
@@ -70,9 +75,10 @@ export function CategoryPicker({
         <>
           <Pressable onPress={() => setOpen(false)} className="absolute -top-40 -left-40 w-[9999px] h-[9999px]" />
           <View
-            className={`absolute left-0 bg-white rounded-2xl shadow-xl border border-brand-200 p-1.5 z-40 ${
+            className={`absolute left-0 rounded-2xl shadow-xl border p-1.5 z-40 ${
               compact ? 'top-full mt-1.5 w-52' : 'right-0 top-[60px]'
             }`}
+            style={{ backgroundColor: theme.card, borderColor: theme.border }}
           >
             <ScrollView className="max-h-64" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               {categories.map((opt) => {
@@ -87,12 +93,14 @@ export function CategoryPicker({
                     }}
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
-                    className={`flex-row items-center gap-2.5 px-3 py-2.5 rounded-xl active:scale-[.97] ${
-                      on ? 'bg-brand-50' : ''
-                    }`}
+                    className="flex-row items-center gap-2.5 px-3 py-2.5 rounded-xl active:scale-[.97]"
+                    style={on ? { backgroundColor: theme.surface } : undefined}
                   >
                     <View className={`w-2.5 h-2.5 rounded-full ${c.dot}`} />
-                    <Text className={`text-[13px] font-bold ${on ? 'text-brand-900' : 'text-slate-600'}`}>
+                    <Text
+                      style={on ? { color: theme.textAccent } : undefined}
+                      className={`text-[13px] font-bold ${on ? '' : 'text-slate-600'}`}
+                    >
                       {c.label}
                     </Text>
                     {on && (
@@ -104,7 +112,7 @@ export function CategoryPicker({
                 );
               })}
             </ScrollView>
-            <View className="h-px bg-brand-200/40 my-1" />
+            <View className="h-px my-1" style={{ backgroundColor: hexA(theme.border, 0.4) }} />
             {creating ? (
               <View className="flex-row items-center gap-2 px-3 py-2.5">
                 <TextInput
@@ -116,15 +124,17 @@ export function CategoryPicker({
                   maxLength={120}
                   autoFocus
                   returnKeyType="done"
-                  className="flex-1 bg-brand-50 rounded-xl px-3.5 py-2 text-[13px] font-bold text-slate-800"
+                  className="flex-1 rounded-xl px-3.5 py-2 text-[13px] font-bold text-slate-800"
+                  style={{ backgroundColor: theme.surface }}
                 />
                 <Pressable
                   onPress={create}
                   accessibilityRole="button"
                   accessibilityLabel="Add category"
-                  className="w-8 h-8 rounded-full bg-brand-500 items-center justify-center active:scale-90"
+                  className="w-8 h-8 rounded-full items-center justify-center active:scale-90"
+                  style={{ backgroundColor: theme.primary }}
                 >
-                  <Icon name="check" size={14} color="#FFFFFF" strokeWidth={3} />
+                  <Icon name="check" size={14} color={theme.onPrimary} strokeWidth={3} />
                 </Pressable>
               </View>
             ) : (
@@ -133,8 +143,8 @@ export function CategoryPicker({
                 accessibilityRole="button"
                 className="flex-row items-center gap-2 px-3 py-2.5 rounded-xl active:scale-[.97]"
               >
-                <Icon name="plus" size={14} color={C.brand900} strokeWidth={2.6} />
-                <Text className="text-[13px] font-bold text-brand-900">Create new</Text>
+                <Icon name="plus" size={14} color={theme.textAccent} strokeWidth={2.6} />
+                <Text className="text-[13px] font-bold" style={{ color: theme.textAccent }}>Create new</Text>
               </Pressable>
             )}
           </View>

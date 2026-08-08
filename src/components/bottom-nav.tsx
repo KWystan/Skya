@@ -8,6 +8,7 @@ import { usePathname, useRootNavigationState, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 import { Gradient } from './gradient';
 import { Icon, type IconName } from './icon';
 
@@ -28,7 +29,7 @@ export function BottomNav() {
 }
 
 function BottomNavContent() {
-  const { showToast, openSheet } = useAppState();
+  const { showToast, openSheet, theme } = useAppState();
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
@@ -41,7 +42,10 @@ function BottomNavContent() {
       className="absolute left-0 right-0 items-center z-40"
       style={{ bottom: 12 + insets.bottom }}
     >
-      <View className="w-[92%] max-w-[400px] bg-white/95 rounded-[30px] shadow-xl border border-white h-[72px] flex-row items-center justify-around px-3">
+      <View
+        className="w-[92%] max-w-[400px] rounded-[30px] shadow-xl border h-[72px] flex-row items-center justify-around px-3"
+        style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.4) }}
+      >
         <NavSlot
           active={pathname === '/'}
           onPress={() => router.push('/')}
@@ -61,7 +65,7 @@ function BottomNavContent() {
           accessibilityLabel="Add task"
           className="w-[58px] h-[58px] -mt-8 rounded-full active:scale-90"
           style={{
-            shadowColor: C.brand500,
+            shadowColor: theme.primary,
             shadowOpacity: 0.4,
             shadowRadius: 12,
             shadowOffset: { width: 0, height: 6 },
@@ -69,10 +73,11 @@ function BottomNavContent() {
           }}
         >
           <Gradient
-            colors={[C.brand500, C.brand900]}
-            className="w-full h-full rounded-full items-center justify-center border-4 border-brand-50 overflow-hidden"
+            colors={theme.primaryGradient}
+            className="w-full h-full rounded-full items-center justify-center border-4 overflow-hidden"
+            style={{ borderColor: theme.surface }}
           >
-            <Icon name="plus" size={26} color={C.white} strokeWidth={2.6} />
+            <Icon name="plus" size={26} color={theme.onPrimary} strokeWidth={2.6} />
           </Gradient>
         </Pressable>
 
@@ -104,6 +109,7 @@ function NavSlot({
   name: IconName;
   label: string;
 }) {
+  const { theme } = useAppState();
   return (
     <Pressable
       onPress={onPress}
@@ -112,8 +118,13 @@ function NavSlot({
       accessibilityState={{ selected: active }}
       className="flex-1 items-center justify-center gap-0.5 py-1 active:scale-90"
     >
-      <Icon name={name} size={22} color={active ? C.brand500 : C.slate400} filled />
-      <Text className={`text-[10px] font-bold ${active ? 'text-brand-500' : 'text-slate-400'}`}>{label}</Text>
+      <Icon name={name} size={22} color={active ? theme.primary : C.slate400} filled />
+      <Text
+        style={active ? { color: theme.textSoft } : undefined}
+        className={`text-[10px] font-bold ${active ? '' : 'text-slate-400'}`}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }

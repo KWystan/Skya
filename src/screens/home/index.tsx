@@ -10,7 +10,7 @@ import { useAppState } from '@/hooks/use-app-state';
 import { longWeekday, MONTHS } from '@/utils/date';
 import { type TaskTemplate } from '@/utils/events';
 import { C } from '@/utils/colors';
-import { Icon } from '@/components/icon';
+import { Icon, type IconName } from '@/components/icon';
 import { TemplatesStrip } from '@/components/templates-strip';
 import { HomeEmptyState } from '@/components/home-empty-state';
 import { TemplateSheet } from '@/components/template-sheet';
@@ -20,7 +20,8 @@ import { TaskList } from './task-list';
 import { DaySchedule } from './day-schedule';
 
 export function HomeScreen() {
-  const { selected, selectedK, todayK, monthEvents, toggleTask, showToast, categories, taskCount } = useAppState();
+  const { selected, selectedK, todayK, monthEvents, toggleTask, showToast, categories, taskCount, theme } =
+    useAppState();
 
   const [applyFor, setApplyFor] = useState<TaskTemplate | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -41,10 +42,10 @@ export function HomeScreen() {
   };
 
   /** Base + custom categories with the "All Tasks" entry on top. */
-  const filters = useMemo(
+  const filters = useMemo<Array<{ id: string; label: string; dot: string; icon: IconName }>>(
     () => [
-      { id: 'all', label: 'All Tasks', dot: 'bg-brand-500' },
-      ...categories.map((c) => ({ id: c.id, label: c.label, dot: c.dot })),
+      { id: 'all', label: 'All Tasks', dot: 'bg-brand-500', icon: 'layers' },
+      ...categories.map((c) => ({ id: c.id, label: c.label, dot: c.dot, icon: c.icon })),
     ],
     [categories],
   );
@@ -71,42 +72,47 @@ export function HomeScreen() {
 
         <WeekStrip />
 
-        {/* Today header — big label + view toggle, then date + task filter. */}
+        {/* Today header — title with compact filter + view toggle on one row. */}
         <View className="relative z-30 mt-4 mb-3">
           <View className="flex-row items-center justify-between">
             <Text className="text-[26px] font-extrabold text-slate-800">
               {selectedK === todayK ? 'Today' : longWeekday(selected)}
             </Text>
-            <View className="flex-row rounded-full bg-white border border-brand-200/60 p-0.5">
-              {(['list', 'schedule'] as const).map((m) => (
-                <Pressable
-                  key={m}
-                  onPress={() => setView(m)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: view === m }}
-                  className={`px-3 py-1 rounded-full ${view === m ? 'bg-brand-500' : ''}`}
-                >
-                  <Text className={`text-[12px] font-extrabold ${view === m ? 'text-white' : 'text-slate-500'}`}>
-                    {m === 'list' ? 'List' : 'Schedule'}
-                  </Text>
-                </Pressable>
-              ))}
+            <View className="flex-row items-center gap-1.5">
+              <Pressable
+                onPress={() => setFilterOpen((v) => !v)}
+                accessibilityRole="button"
+                accessibilityLabel="Filter tasks"
+                className="h-8 px-2 flex-row items-center gap-1 rounded-full active:opacity-70"
+              >
+                <Icon name={active.icon} size={13} color={theme.textAccent} strokeWidth={2.4} />
+                <Icon name="chevron-down" size={10} color={theme.textSoft} strokeWidth={3} />
+              </Pressable>
+              <View className="flex-row p-0.5">
+                {(['list', 'schedule'] as const).map((m) => (
+                  <Pressable
+                    key={m}
+                    onPress={() => setView(m)}
+                    accessibilityRole="button"
+                    accessibilityLabel={m === 'list' ? 'List view' : 'Schedule view'}
+                    accessibilityState={{ selected: view === m }}
+                    className="w-7 h-7 rounded-full items-center justify-center active:scale-95"
+                    style={view === m ? { backgroundColor: theme.primary } : undefined}
+                  >
+                    <Icon
+                      name={m === 'list' ? 'list' : 'clock'}
+                      size={13}
+                      color={view === m ? theme.onPrimary : C.slate400}
+                      strokeWidth={2.4}
+                    />
+                  </Pressable>
+                ))}
+              </View>
             </View>
           </View>
-          <View className="flex-row items-center justify-between">
-            <Text className="text-[13px] font-semibold text-slate-400">
-              {MONTHS[selected.getMonth()]} {selected.getDate()}, {selected.getFullYear()}
-            </Text>
-            <Pressable
-              onPress={() => setFilterOpen((v) => !v)}
-              accessibilityRole="button"
-              accessibilityLabel="Filter tasks"
-              className="flex-row items-center gap-1 py-2 active:opacity-70"
-            >
-              <Text className="text-[13px] font-extrabold text-brand-900">{active.label}</Text>
-              <Icon name="chevron-down" size={13} color={C.brand500} strokeWidth={3} />
-            </Pressable>
-          </View>
+          <Text className="text-[13px] font-semibold text-slate-400">
+            {MONTHS[selected.getMonth()]} {selected.getDate()}, {selected.getFullYear()}
+          </Text>
 
           {filterOpen && (
             <>
@@ -114,7 +120,10 @@ export function HomeScreen() {
                 onPress={() => setFilterOpen(false)}
                 className="absolute -top-40 -left-40 w-[9999px] h-[9999px]"
               />
-              <View className="absolute right-0 top-16 w-[200px] bg-white rounded-2xl shadow-xl p-1.5 z-40">
+              <View
+                className="absolute right-0 top-14 w-[200px] rounded-2xl shadow-xl p-1.5 z-40"
+                style={{ backgroundColor: theme.card }}
+              >
                 {filters.map((f) => {
                   const on = f.id === filter;
                   return (
@@ -126,17 +135,29 @@ export function HomeScreen() {
                       }}
                       accessibilityRole="button"
                       accessibilityState={{ selected: on }}
-                      className={`flex-row items-center gap-2.5 px-3 py-2.5 rounded-xl active:scale-[.97] ${
-                        on ? 'bg-brand-50' : ''
-                      }`}
+                      className="flex-row items-center gap-2.5 px-3 py-2.5 rounded-xl active:scale-[.97]"
+                      style={on ? { backgroundColor: theme.surface } : undefined}
                     >
-                      <View className={`w-2.5 h-2.5 rounded-full ${f.dot}`} />
-                      <Text className={`text-[13px] font-bold ${on ? 'text-brand-900' : 'text-slate-600'}`}>
+                      <View
+                        className="w-6 h-6 rounded-lg items-center justify-center"
+                        style={on ? { backgroundColor: theme.surface } : undefined}
+                      >
+                        <Icon
+                          name={f.icon}
+                          size={13}
+                          color={on ? theme.textAccent : C.slate500}
+                          strokeWidth={2.4}
+                        />
+                      </View>
+                      <Text
+                        style={on ? { color: theme.textAccent } : undefined}
+                        className={`text-[13px] font-bold ${on ? '' : 'text-slate-600'}`}
+                      >
                         {f.label}
                       </Text>
                       {on && (
                         <View className="ml-auto">
-                          <Icon name="check" size={14} color={C.brand500} strokeWidth={3} />
+                          <Icon name="check" size={14} color={theme.primary} strokeWidth={3} />
                         </View>
                       )}
                     </Pressable>

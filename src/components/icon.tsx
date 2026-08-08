@@ -32,6 +32,8 @@ export type IconName =
   | 'arrow-up'
   | 'arrow-down'
   | 'alert-triangle'
+  | 'layers'
+  | 'list'
   | 'minus'
   | 'moon'
   | 'sun'
@@ -178,6 +180,19 @@ const PATHS: Record<IconName, ReactNode> = {
       <Path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
       <Path d="M12 9v4" />
       <Path d="M12 17h.01" />
+    </>
+  ),
+  layers: (
+    <>
+      <Path d="M12 2 22 7 12 12 2 7Z" />
+      <Path d="M2 17 12 22 22 17" />
+      <Path d="M2 12 12 17 22 12" />
+    </>
+  ),
+  list: (
+    <>
+      <Path d="M8 6h13M8 12h13M8 18h13" />
+      <Path d="M3 6h.01M3 12h.01M3 18h.01" />
     </>
   ),
   minus: <Path d="M5 12h14" />,

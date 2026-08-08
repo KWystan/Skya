@@ -9,8 +9,6 @@ import { useMemo, type ReactNode } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { addDays, daysInMonth, DOW, keyOf, mondayOf } from '@/utils/date';
 
-const WEEK_HEADER_H = 46; // day cells
-
 export function CalendarGrid() {
   const { viewY, viewM, selectedK, todayK, dotsFor, selectDate, catStyle } = useAppState();
 
@@ -31,7 +29,6 @@ export function CalendarGrid() {
             const inMonth = d.getMonth() === viewM;
             const sel = k === selectedK;
             const today = k === todayK;
-            const wknd = i >= 5;
             const dots = inMonth ? dotsFor(k).slice(0, 3) : [];
             return (
               <Pressable
@@ -39,7 +36,7 @@ export function CalendarGrid() {
                 onPress={() => selectDate(k)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: sel }}
-                className={`flex-1 flex-col items-center pt-1 rounded-xl ${wknd ? 'bg-amber-50/40' : ''}`}
+                className="flex-1 flex-col items-center pt-1 rounded-xl"
               >
                 <View
                   className={`w-10 h-10 items-center justify-center rounded-full ${
