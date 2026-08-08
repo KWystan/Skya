@@ -4,7 +4,8 @@
  * inline "Create new" flow; committing a selection (or a new category) calls
  * `onChange` with the category id.
  */
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Header, Text, TextInput } from '@/components/text';
 import { useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
@@ -39,10 +40,10 @@ export function CategoryPicker({
   return (
     <View className="relative">
       {!compact && (
-        <Text
+        <Header
           className="text-[10px] font-extrabold uppercase tracking-widest mt-5 mb-2"
           style={{ color: theme.textSoft }}
-        >Category</Text>
+        >Category</Header>
       )}
       <Pressable
         onPress={() => setOpen((v) => !v)}

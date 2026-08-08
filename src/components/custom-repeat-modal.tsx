@@ -3,7 +3,8 @@
  * day-of-week circles (shown Sunday-first like the spec). Commits a
  * `freq: 'custom'` rule with the chosen interval and days.
  */
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Header, Text } from '@/components/text';
 import { useEffect, useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
@@ -70,7 +71,7 @@ export function CustomRepeatModal({
           className="w-full max-w-sm rounded-3xl border shadow-sm px-5 py-5"
           style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.6) }}
         >
-          <Text className="text-[17px] font-extrabold text-slate-800 text-center mb-4">Custom repeat</Text>
+          <Header className="text-[17px] font-extrabold text-slate-800 text-center mb-4">Custom repeat</Header>
 
           {/* Repeat every N */}
           <View className="flex-row items-center justify-center gap-5">
@@ -84,7 +85,7 @@ export function CustomRepeatModal({
               <Icon name="minus" size={16} color={theme.textAccent} strokeWidth={3} />
             </Pressable>
             <View className="items-center w-24">
-              <Text className="text-[28px] font-extrabold text-slate-800">{every}</Text>
+              <Header className="text-[28px] font-extrabold text-slate-800">{every}</Header>
               <Text className="text-[11px] font-bold text-slate-400">Repeat every day</Text>
             </View>
             <Pressable

@@ -19,9 +19,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { clampDay, keyOf, makeKey, parseKey } from '@/utils/date';
-import { hydrateAll, persistAll } from '@/utils/db';
-import { type NotificationPrefs, type ProfileSettings } from '@/utils/settings';
+import { addDays, clampDay, keyOf, makeKey, parseKey } from '@/utils/date';
+import { hydrateAll, persistAll, type Snapshot } from '@/utils/db';
+import { type NotificationPrefs, type ProfileSettings, type SyncMeta } from '@/utils/settings';
 import { THEMES, type AppTheme, type ThemeId } from '@/utils/theme';
 import {
   BASE_CATEGORIES,
@@ -76,6 +76,9 @@ export interface AddTemplateInput {
   time: string | null;
 }
 
+/** Calendar view modes — transient, like the view month. */
+export type CalendarView = 'year' | 'month' | 'week';
+
 interface AppStateValue {
   /** Selected date (noon-anchored). */
   selected: Date;
@@ -88,6 +91,8 @@ interface AppStateValue {
   viewM: number;
   /** Tasks overlapping the view month (recurring ones expanded per-occurrence). */
   monthEvents: Task[];
+  /** All tasks (raw, canonical ids — no `#date` copies). */
+  tasks: Task[];
   /** Total tasks across all dates (not view-month scoped). */
   taskCount: number;
   notes: Note[];
@@ -99,6 +104,8 @@ interface AppStateValue {
   sheetOpen: boolean;
   /** Task being edited in the add/edit task sheet (null = creating a new one). */
   editingTask: Task | null;
+  /** Task shown in the detail modal (null = closed). */
+  detailTask: Task | null;
   /** Account identity (name / avatar / status) — in-memory only. */
   profile: ProfileSettings;
   /** Notification preferences (digest, reminders, quiet hours, lead time). */
@@ -109,11 +116,25 @@ interface AppStateValue {
   theme: AppTheme;
   /** Switch the active theme (applies instantly, persists). */
   setTheme(id: ThemeId): void;
+  /** Custom background image URI (documents dir file); null = theme color. */
+  background: string | null;
+  /** Set or clear the custom background (applies instantly, persists). */
+  setBackground(uri: string | null): void;
+  /** Cloud-sync bookkeeping (last successful sync time). */
+  syncMeta: SyncMeta;
+  /** Update the cloud-sync bookkeeping (persists). */
+  setSyncMeta(meta: SyncMeta): void;
+  /** Replace every data slice from a remote snapshot (pull side of sync). */
+  replaceAll(snapshot: Snapshot): void;
 
   selectDate(k: string): void;
   changeMonth(delta: number): void;
+  changeWeek(delta: number): void;
   jumpToday(): void;
   setViewMonth(y: number, m: number): void;
+  /** Calendar view mode (`year` | `month` | `week`) — transient, default month. */
+  calendarView: CalendarView;
+  setCalendarView(v: CalendarView): void;
   addTask(input: AddTaskInput): boolean;
   editTask(id: string, input: AddTaskInput): boolean;
   deleteTask(id: string): void;
@@ -139,6 +160,28 @@ interface AppStateValue {
   updateNotifications(patch: Partial<NotificationPrefs>): void;
   /** Set just a task's row mark (pie fill level / mood emoji). */
   updateTaskMark(id: string, patch: { mark: TaskMark; mood?: string; progress?: number }): void;
+  /** Open the task detail modal (no navigation). */
+  openDetail(t: Task): void;
+  /** Close the task detail modal. */
+  closeDetail(): void;
+  /** Set a task's special note (writes the canonical base task). */
+  updateTaskNote(id: string, note: string): void;
+  /** Id (canonical) of the task whose countdown is running; null = none. */
+  runningTaskId: string | null;
+  /** Epoch ms when the running countdown started; null when not running. */
+  timerStartedAt: number | null;
+  /** True after a countdown completed at 0 — the detail modal shows "Restart". */
+  timerTimedOut: boolean;
+  /** Start (or restart) a task's countdown; banks any other running session first. */
+  startTimer(id: string): void;
+  /** Stop the running countdown, banking its elapsed time. */
+  stopTimer(): void;
+  /** Add a subtask to a task (canonical base task). Returns false on blank title. */
+  addSubtask(id: string, title: string): boolean;
+  /** Toggle a subtask's done state (canonical base task). */
+  toggleSubtask(id: string, subId: string): void;
+  /** Remove a subtask (canonical base task). */
+  deleteSubtask(id: string, subId: string): void;
 }
 
 const AppStateContext = createContext<AppStateValue | null>(null);
@@ -171,8 +214,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<ProfileSettings>(INITIAL.profile);
   const [notifications, setNotifications] = useState<NotificationPrefs>(INITIAL.notifications);
   const [themeId, setThemeId] = useState<ThemeId>(INITIAL.theme);
+  const [background, setBackgroundState] = useState<string | null>(INITIAL.background);
+  const [syncMeta, setSyncMeta] = useState<SyncMeta>(INITIAL.sync);
   const [toast, setToast] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ open: boolean; task: Task | null }>({ open: false, task: null });
+  const [detailTask, setDetailTask] = useState<Task | null>(null);
   const sheetOpen = sheet.open;
   const editingTask = sheet.task;
 
@@ -214,6 +260,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     showToast('Jumped to today ✨');
   }, [today, todayK, showToast]);
 
+  /** Calendar view mode — transient UI state, month is the default. */
+  const [calendarView, setCalendarView] = useState<CalendarView>('month');
+
   const setViewMonth = useCallback(
     (y: number, m: number) => {
       const day = clampDay(y, m, selected.getDate());
@@ -234,6 +283,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       }
     },
     [viewY, viewM],
+  );
+
+  /** Step the selected date ±N weeks (the view month follows via selectDate). */
+  const changeWeek = useCallback(
+    (delta: number) => {
+      selectDate(keyOf(addDays(parseKey(selectedK), delta * 7)));
+    },
+    [selectedK, selectDate],
   );
 
   /** Insert a task without navigation; returns its id, or null when the title is blank. */
@@ -535,23 +592,111 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   );
 
   const openSheet = useCallback(() => setSheet({ open: true, task: null }), []);
-  // Editing lives on the full-screen `/edit-task` page; the sheet state only
-  // carries the task there.
+  // Editing lives on the full-screen `/edit-task` page. The task id travels
+  // through the ROUTE PARAM (not shared state) — shared state set in the same
+  // tick as the push can commit after the screen mounts on Android, making
+  // the screen see a null target and bounce back home.
   // Recurring tasks render as per-occurrence copies with a `#<date>` suffix
   // (and a single-day start/end) in month views — always edit the canonical
   // base task so its schedule isn't collapsed to one day on save.
   const openEditTask = useCallback(
     (t: Task) => {
-      const base = tasks.find((x) => x.id === t.id.split('#')[0]);
-      setSheet({ open: false, task: base ?? t });
-      router.push('/edit-task');
+      router.push({ pathname: '/edit-task', params: { id: t.id.split('#')[0] } });
     },
-    [tasks],
+    [router],
   );
   const closeSheet = useCallback(() => setSheet({ open: false, task: null }), []);
 
+  const openDetail = useCallback((t: Task) => {
+    setDetailTask(t);
+  }, []);
+  const closeDetail = useCallback(() => setDetailTask(null), []);
+
+  /** Note and timer updates target the canonical base task (recurring copies
+   *  share one note / one lifetime total). */
+  const baseId = (id: string): string => id.split('#')[0];
+  const updateTaskNote = useCallback((id: string, note: string) => {
+    const base = baseId(id);
+    setTasks((prev) => prev.map((t) => (t.id === base ? { ...t, note: note.trim() ? note : undefined } : t)));
+  }, []);
+
+  // ── Countdown session (lives here, NOT in the modal, so the timer keeps
+  // running while the modal is closed; the modal just displays it). ──
+  const [timerTaskId, setTimerTaskId] = useState<string | null>(null);
+  const [timerStart, setTimerStart] = useState<number | null>(null);
+  const [timerTimedOut, setTimerTimedOut] = useState(false);
+
+  const startTimer = useCallback((id: string) => {
+    const base = baseId(id);
+    // A different task is already counting down → just switch sessions (no
+    // time is accumulated anywhere anymore).
+    setTimerTaskId(base);
+    setTimerStart(Date.now());
+    setTimerTimedOut(false);
+  }, []);
+
+  const stopTimer = useCallback(() => {
+    setTimerTaskId(null);
+    setTimerStart(null);
+    setTimerTimedOut(false);
+  }, []);
+
+  // Hidden-timer keeper: completes the countdown at 0 even with the modal
+  // closed (Date.now() math means backgrounded time still counts).
+  useEffect(() => {
+    if (timerTaskId === null || timerStart === null) return;
+    const t = setInterval(() => {
+      const base = tasks.find((x) => x.id === timerTaskId);
+      const dur = (base?.duration ?? 0) * 60;
+      if (dur <= 0) return;
+      if ((Date.now() - timerStart) / 1000 >= dur) {
+        setTimerTaskId(null);
+        setTimerStart(null);
+        setTimerTimedOut(true);
+        showToast("Time's up ✓");
+      }
+    }, 1000);
+    return () => clearInterval(t);
+  }, [timerTaskId, timerStart, tasks, showToast]);
+
   const updateProfile = useCallback((patch: Partial<ProfileSettings>) => {
     setProfile((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  /** Subtask CRUD targets the canonical base task (recurring copies share it). */
+  const addSubtask = useCallback(
+    (id: string, title: string): boolean => {
+      const clean = title.trim().slice(0, MAX_TITLE);
+      if (!clean) {
+        showToast('Name your subtask ✏️');
+        return false;
+      }
+      const base = baseId(id);
+      const sub = { id: `s${Date.now()}`, title: clean, done: false };
+      setTasks((prev) => prev.map((t) => (t.id === base ? { ...t, subs: [...(t.subs ?? []), sub] } : t)));
+      return true;
+    },
+    [showToast],
+  );
+
+  const toggleSubtask = useCallback((id: string, subId: string) => {
+    const base = baseId(id);
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === base
+          ? { ...t, subs: (t.subs ?? []).map((s) => (s.id === subId ? { ...s, done: !s.done } : s)) }
+          : t,
+      ),
+    );
+  }, []);
+
+  const deleteSubtask = useCallback((id: string, subId: string) => {
+    const base = baseId(id);
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === base ? { ...t, subs: (t.subs ?? []).filter((s) => s.id !== subId) } : t,
+      ),
+    );
   }, []);
 
   const updateNotifications = useCallback((patch: Partial<NotificationPrefs>) => {
@@ -578,16 +723,44 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const theme = useMemo(() => THEMES[themeId], [themeId]);
+  const theme = useMemo<AppTheme>(() => THEMES[themeId], [themeId]);
   const setTheme = useCallback((id: ThemeId) => setThemeId(id), []);
+  const setBackground = useCallback((uri: string | null) => setBackgroundState(uri), []);
+
+  /**
+   * Replace every data slice from a remote (cloud) snapshot — the pull side
+   * of sync. The uid/cat counters stay monotonic (remote ids are always
+   * lower than what this device has already minted), so no collision risk.
+   */
+  const replaceAll = useCallback((s: Snapshot) => {
+    setTasks(s.tasks);
+    setNotes(s.notes);
+    setTemplates(s.templates);
+    setCustomCategories(s.customCategories);
+    setProfile(s.profile);
+    setNotifications(s.notifications);
+    setThemeId(s.theme);
+    setBackgroundState(s.background ?? null);
+    setSyncMeta(s.sync);
+  }, []);
 
   /**
    * Persist a full snapshot to SQLite whenever any data slice changes. Tiny
    * data + local SQLite makes a whole-snapshot rewrite per change sub-ms.
    */
   useEffect(() => {
-    persistAll({ tasks, notes, templates, customCategories, profile, notifications, theme: themeId });
-  }, [tasks, notes, templates, customCategories, profile, notifications, themeId]);
+    persistAll({
+      tasks,
+      notes,
+      templates,
+      customCategories,
+      profile,
+      notifications,
+      theme: themeId,
+      background,
+      sync: syncMeta,
+    });
+  }, [tasks, notes, templates, customCategories, profile, notifications, themeId, background, syncMeta]);
 
   const value = useMemo<AppStateValue>(
     () => ({
@@ -597,6 +770,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       viewY,
       viewM,
       monthEvents,
+      tasks,
       taskCount: tasks.length,
       notes,
       templates,
@@ -605,15 +779,24 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       toast,
       sheetOpen,
       editingTask,
+      detailTask,
       profile,
       notifications,
       themeId,
       theme,
       setTheme,
+      background,
+      setBackground,
+      syncMeta,
+      setSyncMeta,
+      replaceAll,
       selectDate,
       changeMonth,
+      changeWeek,
       jumpToday,
       setViewMonth,
+      calendarView,
+      setCalendarView,
       addTask,
       editTask,
       deleteTask,
@@ -636,14 +819,28 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       updateProfile,
       updateNotifications,
       updateTaskMark,
+      openDetail,
+      closeDetail,
+      updateTaskNote,
+      runningTaskId: timerTaskId,
+      timerStartedAt: timerStart,
+      timerTimedOut,
+      startTimer,
+      stopTimer,
+      addSubtask,
+      toggleSubtask,
+      deleteSubtask,
     }),
     [
       selected, selectedK, todayK, viewY, viewM, monthEvents, tasks, notes, templates, customCategories, categories,
-      toast, sheetOpen, editingTask, profile, notifications, themeId, theme, setTheme,
-      selectDate, changeMonth, jumpToday, setViewMonth, addTask, editTask, deleteTask, toggleTask, addNote,
+      toast, sheetOpen, editingTask, detailTask, profile, notifications, themeId, theme, setTheme, background, setBackground,
+      syncMeta, setSyncMeta, replaceAll,
+      selectDate, changeMonth, changeWeek, jumpToday, setViewMonth, calendarView, setCalendarView, addTask, editTask, deleteTask, toggleTask, addNote,
       toggleNoteDone, deleteNote, addTemplate, deleteTemplate, applyTemplateToDay, applyTemplateAsNote,
       addCategory, catStyle, dotsFor, covering, showToast, openSheet, openEditTask, closeSheet,
-      updateProfile, updateNotifications, updateTaskMark,
+      updateProfile, updateNotifications, updateTaskMark, openDetail, closeDetail, updateTaskNote,
+      timerTaskId, timerStart, timerTimedOut, startTimer, stopTimer,
+      addSubtask, toggleSubtask, deleteSubtask,
     ],
   );
 

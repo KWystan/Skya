@@ -7,13 +7,17 @@
  * emoji, or number — picker opens from the mark itself). Sorted by time
  * (scheduled tasks first, then untimed), then title.
  */
-import { Pressable, Text, View } from 'react-native';
-import { useMemo } from 'react';
+import { Pressable, View } from 'react-native';
+import { Header, Text } from '@/components/text';
+import { useEffect, useMemo, useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { timeLabel12 } from '@/utils/date';
-import { DEFAULT_DURATION, durationLabel, isMulti, spanDays } from '@/utils/events';
+import { durationLabel, isMulti, spanDays, taskColorByIndex, tickingLabel } from '@/utils/events';
 import { Checkbox } from '@/components/checkbox';
 import { TaskMark } from '@/components/task-mark';
+import { Icon } from '@/components/icon';
+import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 
 export function TaskList({
   filter,
@@ -22,7 +26,7 @@ export function TaskList({
   filter: string;
   onToggle(id: string): void;
 }) {
-  const { selectedK, covering, openEditTask, theme } = useAppState();
+  const { selectedK, covering, openDetail, theme, runningTaskId, timerStartedAt } = useAppState();
 
   const items = useMemo(() => {
     const list = covering(selectedK).filter((ev) => filter === 'all' || ev.cat === filter);
@@ -48,15 +52,26 @@ export function TaskList({
 
   return (
     <View className="gap-2 mt-2">
-      {items.map((ev) => (
+      {items.map((ev, i) => (
         <Pressable
           key={ev.id}
-          onPress={() => openEditTask(ev)}
+          onPress={() => openDetail(ev)}
           accessibilityRole="button"
           className={`rounded-2xl shadow-sm p-3 flex-row gap-3 items-center mb-2 active:scale-[.98] ${
             ev.done ? 'opacity-60' : ''
           }`}
-          style={{ backgroundColor: theme.card }}
+          style={{
+            backgroundColor: theme.card,
+            // Colored left edge (follows the rounded corners) + a soft glow
+            // in the task's assigned color — rotated per row so adjacent
+            // cards always show very different hues.
+            borderLeftWidth: 4,
+            borderLeftColor: taskColorByIndex(i),
+            shadowColor: taskColorByIndex(i),
+            shadowOpacity: 0.25,
+            shadowRadius: 8,
+            shadowOffset: { width: 0, height: 3 },
+          }}
         >
           <Checkbox done={ev.done} onToggle={() => onToggle(ev.id)} />
           <View className="flex-1 min-w-0">
@@ -66,19 +81,72 @@ export function TaskList({
             >
               {ev.title}
             </Text>
-            {ev.time ? (
-              <Text className="text-[11px] font-bold text-slate-400 mt-0.5" numberOfLines={1}>
-                {timeLabel12(ev.time)} · {durationLabel(ev.duration ?? DEFAULT_DURATION)}
-              </Text>
-            ) : isMulti(ev) ? (
-              <Text className="text-[11px] font-bold text-slate-400 mt-0.5" numberOfLines={1}>
-                {`${spanDays(ev)} days`}
-              </Text>
-            ) : null}
+            {(() => {
+              // Live countdown while this task's timer runs and the task is
+              // still unchecked/in progress.
+              const running =
+                !ev.done &&
+                !!ev.duration &&
+                runningTaskId === ev.id.split('#')[0] &&
+                timerStartedAt !== null;
+              if (!ev.time && !isMulti(ev) && !running && !ev.subs?.length) return null;
+              return (
+                <View className="flex-row items-center gap-1.5 mt-0.5">
+                  {ev.time ? (
+                    <Header className="text-[11px] font-bold text-slate-400" numberOfLines={1}>
+                      {timeLabel12(ev.time)}
+                      {ev.duration ? ` · ${durationLabel(ev.duration)}` : ''}
+                    </Header>
+                  ) : isMulti(ev) ? (
+                    <Header className="text-[11px] font-bold text-slate-400" numberOfLines={1}>
+                      {`${spanDays(ev)} days`}
+                    </Header>
+                  ) : null}
+                  {running && <CountdownPill duration={ev.duration!} startedAt={timerStartedAt!} />}
+                  {!!ev.subs?.length && (
+                    <View
+                      className="flex-row items-center gap-1 px-1.5 py-0.5 rounded-full"
+                      style={{ backgroundColor: theme.surface }}
+                    >
+                      <Icon name="list" size={9} color={C.slate500} strokeWidth={2.6} />
+                      <Header className="text-[10px] font-bold" style={{ color: theme.textSoft }}>
+                        {ev.subs.filter((s) => s.done).length}/{ev.subs.length}
+                      </Header>
+                    </View>
+                  )}
+                </View>
+              );
+            })()}
           </View>
           <TaskMark task={ev} />
         </Pressable>
       ))}
+    </View>
+  );
+}
+
+/** Live countdown pill for a running task — ticks every second. */
+function CountdownPill({ duration, startedAt }: { duration: number; startedAt: number }) {
+  const { theme } = useAppState();
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setTick((x) => x + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  void tick; // the interval above re-renders through this value
+
+  const durSec = duration * 60;
+  const remaining = Math.max(0, durSec - Math.floor((Date.now() - startedAt) / 1000));
+
+  return (
+    <View
+      className="flex-row items-center gap-1 px-1.5 py-0.5 rounded-full"
+      style={{ backgroundColor: hexA(theme.primary, 0.15) }}
+    >
+      <Icon name="clock" size={9} color={theme.primary} strokeWidth={2.6} />
+      <Header className="text-[10px] font-bold" style={{ color: theme.textAccent }}>
+        {tickingLabel(remaining)}
+      </Header>
     </View>
   );
 }

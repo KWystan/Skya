@@ -2,6 +2,12 @@
 module.exports = {
   content: ['./src/**/*.{js,ts,tsx}'],
 
+  // Class-based dark mode: `dark:` variants only apply when a `dark` class is
+  // set on the root — nothing does that, so the app always renders light
+  // regardless of the device's system color scheme (media default would flip
+  // the whole UI dark on dark-mode devices).
+  darkMode: 'class',
+
   presets: [require('nativewind/preset')],
   theme: {
     extend: {

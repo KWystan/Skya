@@ -363,11 +363,12 @@
  * without a time render below as "Unscheduled" rows. Tap a bar or label to
  * open the task editor.
  */
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Header, Text } from '@/components/text';
 import { useEffect, useMemo, useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { timeLabel12 } from '@/utils/date';
-import { DEFAULT_DURATION, type Task } from '@/utils/events';
+import { DEFAULT_DURATION, taskColorByIndex, type Task } from '@/utils/events';
 import { TaskMark } from '@/components/task-mark';
 
 const HOUR_H = 56;
@@ -468,7 +469,7 @@ function packBlocks(timed: Timed[], startMin: number): Block[] {
 }
 
 export function DaySchedule({ filter }: { filter: string }) {
-  const { selectedK, todayK, covering, catStyle, openEditTask, theme } = useAppState();
+  const { selectedK, todayK, covering, openDetail, theme } = useAppState();
   const [width, setWidth] = useState(0);
   // Bump every minute while today is selected so the "now" marker tracks the
   // wall clock instead of going stale on an idle screen.
@@ -531,13 +532,13 @@ export function DaySchedule({ filter }: { filter: string }) {
         {/* Hour gridlines + labels */}
         {Array.from({ length: hours }, (_, i) => (
           <View key={i} className="absolute left-0 right-0" style={{ top: i * HOUR_H, height: HOUR_H }}>
-            <Text
-              className="absolute text-right text-[11px] font-bold text-slate-400"
+            <Header
+              className="absolute text-right text-[11px] font-bold text-slate-600"
               style={{ top: -7, left: 0, width: LABEL_W, paddingRight: 4 }}
             >
               {hourLabel(startHour + i)}
-            </Text>
-            <View className="absolute top-0 h-px bg-slate-200/70" style={{ left: LABEL_W, right: 0 }} />
+            </Header>
+            <View className="absolute top-0 h-px bg-slate-400/60" style={{ left: LABEL_W, right: 0 }} />
           </View>
         ))}
 
@@ -545,13 +546,12 @@ export function DaySchedule({ filter }: { filter: string }) {
             Height clamped so a late-night block never paints past the grid's
             bottom edge (grid ends at 24:00). */}
         {width > 0 &&
-          blocks.map((b) => {
-            const c = catStyle(b.ev.cat);
+          blocks.map((b, i) => {
             const h = Math.max(0, Math.min(b.dur * (HOUR_H / 60) - 4, hours * HOUR_H - b.top - 2));
             return (
               <Pressable
                 key={b.ev.id}
-                onPress={() => openEditTask(b.ev)}
+                onPress={() => openDetail(b.ev)}
                 accessibilityRole="button"
                 accessibilityLabel={b.ev.title}
                 className="absolute"
@@ -562,7 +562,10 @@ export function DaySchedule({ filter }: { filter: string }) {
                   height: h,
                 }}
               >
-                <View className={`flex-1 rounded-full ${c.bar} ${b.ev.done ? 'opacity-40' : ''}`} />
+                <View
+                  className={`flex-1 rounded-full border border-black/20 ${b.ev.done ? 'opacity-40' : ''}`}
+                  style={{ backgroundColor: taskColorByIndex(i) }}
+                />
               </Pressable>
             );
           })}
@@ -570,12 +573,11 @@ export function DaySchedule({ filter }: { filter: string }) {
         {/* Task labels — title + time range beside the gutter, staggered per
             lane inside multi-lane clusters so same-start tasks don't collide. */}
         {width > 0 &&
-          blocks.map((b) => {
-            const c = catStyle(b.ev.cat);
+          blocks.map((b, i) => {
             return (
               <Pressable
                 key={`${b.ev.id}-label`}
-                onPress={() => openEditTask(b.ev)}
+                onPress={() => openDetail(b.ev)}
                 accessibilityRole="button"
                 className="absolute"
                 style={{
@@ -588,17 +590,20 @@ export function DaySchedule({ filter }: { filter: string }) {
                 }}
               >
                 <View className="flex-row items-center gap-1.5">
-                  <View className={`w-1.5 h-1.5 rounded-full ${c.dot}`} />
+                  <View
+                    className="w-1.5 h-1.5 rounded-full"
+                    style={{ backgroundColor: taskColorByIndex(i) }}
+                  />
                   <Text
                     className={`flex-1 text-[13px] font-extrabold text-slate-800 ${
-                      b.ev.done ? 'line-through text-slate-400' : ''
+                      b.ev.done ? 'line-through text-slate-500' : ''
                     }`}
                     numberOfLines={1}
                   >
                     {b.ev.title}
                   </Text>
                 </View>
-                <Text className="text-[11px] font-bold text-slate-400 mt-0.5 pl-3">{rangeLabel(b)}</Text>
+                <Header className="text-[11px] font-bold text-slate-600 mt-0.5 pl-3">{rangeLabel(b)}</Header>
               </Pressable>
             );
           })}
@@ -622,7 +627,7 @@ export function DaySchedule({ filter }: { filter: string }) {
             {unscheduled.map((ev) => (
               <Pressable
                 key={ev.id}
-                onPress={() => openEditTask(ev)}
+                onPress={() => openDetail(ev)}
                 accessibilityRole="button"
                 className={`rounded-2xl shadow-sm p-3 flex-row items-center gap-3 active:scale-[.98] ${
                   ev.done ? 'opacity-60' : ''

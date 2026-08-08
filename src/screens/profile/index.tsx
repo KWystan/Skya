@@ -1,30 +1,53 @@
 /**
  * Profile & settings screen (light, minimal — keeps the app's blue brand
- * theme). A single white identity card (small gradient avatar, editable name,
- * status chip, chevron) sits on top with the sync line inside it. Below that
- * the notification toggles live in a flat, borderless list with inline
- * expansions — reminder lead-time chips appear under "Task reminders" and the
- * quiet-hours window under "Quiet hours" when those toggles are on. An
- * about/data footer closes the page. Rows are separated by subtle dividers
- * instead of card boundaries.
+ * theme). A single identity card (small gradient avatar, editable name) sits
+ * on top with the sync line inside it, followed by the guest/account card.
+ * Below that the notification toggles live in a flat, borderless list with
+ * inline expansions — reminder lead-time chips appear under "Task reminders"
+ * and the quiet-hours window under "Quiet hours" when those toggles are on.
+ * An about/data footer closes the page.
  */
-import { useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Image, Linking, Pressable, ScrollView, Switch, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Header, Text, TextInput } from '@/components/text';
 import { useAppState } from '@/hooks/use-app-state';
+import { useAuth } from '@/hooks/use-auth';
 import { LEAD_TIME_OPTIONS, type LeadTime } from '@/utils/settings';
+import { getPermissionStatus } from '@/utils/notifications';
 import { C } from '@/utils/colors';
 import { hexA, THEME_IDS, THEMES } from '@/utils/theme';
 import { type IconName } from '@/components/icon';
 import { Icon } from '@/components/icon';
 import { Gradient } from '@/components/gradient';
+import { pickAndStoreBackground, removeBackgroundFile } from '@/utils/background';
+import { BACKGROUND_PRESETS, backgroundSource, isPreset } from '@/utils/background-presets';
 import { AvatarPickerModal } from '@/components/avatar-picker-modal';
-import { StatusPickerModal } from '@/components/status-picker-modal';
 import { TimePickerModal } from '@/components/time-picker-modal';
 
 /** Soft divider between flat settings rows. */
 function Divider() {
   const { theme } = useAppState();
   return <View className="h-px" style={{ backgroundColor: hexA(theme.border, 0.3) }} />;
+}
+
+/**
+ * Card container for a settings group — the flat transparent rows blend into a
+ * custom background photo, so each section sits on the theme card fill. The
+ * optional `title` renders as the card's header (dark slate, never theme-blue).
+ */
+function SettingsCard({ title, children }: { title?: string; children: ReactNode }) {
+  const { theme } = useAppState();
+  return (
+    <View className="rounded-3xl overflow-hidden shadow-sm mb-4" style={{ backgroundColor: theme.card }}>
+      {title && (
+        <Header className="text-[12px] font-extrabold uppercase tracking-widest text-slate-800 px-4 pt-4 pb-0.5">
+          {title}
+        </Header>
+      )}
+      {children}
+    </View>
+  );
 }
 
 /** `"HH:MM"` → `"9:00 AM"` style label. */
@@ -36,12 +59,19 @@ const fmtTime = (t: string): string => {
 };
 
 export function ProfileScreen() {
-  const { profile, notifications, updateProfile, updateNotifications, showToast, theme } = useAppState();
+  const { profile, notifications, updateProfile, updateNotifications, showToast, theme, syncMeta } = useAppState();
+  const { user, isGuest, logOut } = useAuth();
+  const router = useRouter();
 
   const [avatarOpen, setAvatarOpen] = useState(false);
-  const [statusOpen, setStatusOpen] = useState(false);
   const [quietStartOpen, setQuietStartOpen] = useState(false);
   const [quietEndOpen, setQuietEndOpen] = useState(false);
+  const [digestTimeOpen, setDigestTimeOpen] = useState(false);
+  const [permission, setPermission] = useState<'granted' | 'denied' | 'undetermined'>('undetermined');
+
+  useEffect(() => {
+    getPermissionStatus().then(setPermission);
+  }, []);
 
   const initial = (profile.name.trim()[0] ?? '?').toUpperCase();
   const qh = notifications.quietHours;
@@ -49,13 +79,13 @@ export function ProfileScreen() {
   return (
     <View className="flex-1">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="px-4 pb-[150px]">
-        <Text className="text-[26px] font-extrabold text-slate-800 mt-4 mb-4">
-          Profile &amp; settings
-        </Text>
-
-        {/* ── Identity (single unified card) ── */}
-        <View className="rounded-3xl shadow-sm overflow-hidden" style={{ backgroundColor: theme.card }}>
-          <View className="flex-row items-center gap-3 px-4 py-4">
+        {/* ── Identity (single unified card) — the screen title lives inside
+            the card so it stays readable on a custom background photo. ── */}
+        <View className="rounded-3xl shadow-sm overflow-hidden mt-4 mb-4" style={{ backgroundColor: theme.card }}>
+          <Header className="text-[26px] font-extrabold text-slate-800 px-4 pt-4">
+            Profile &amp; settings
+          </Header>
+          <View className="flex-row items-center gap-3 px-4 py-3">
             <Pressable
               onPress={() => setAvatarOpen(true)}
               accessibilityRole="button"
@@ -84,25 +114,7 @@ export function ProfileScreen() {
                 accessibilityLabel="Display name"
                 className="text-slate-800 text-lg font-bold p-0 py-0.5"
               />
-              <Pressable
-                onPress={() => setStatusOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel="Set status"
-                className="self-start flex-row items-center gap-1.5 rounded-full px-2 py-0.5 mt-1.5 active:opacity-70"
-                style={{ backgroundColor: theme.surface }}
-              >
-                <View
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    profile.status ? 'bg-emerald-400' : 'bg-slate-400'
-                  }`}
-                />
-                <Text className="text-xs font-semibold" style={{ color: theme.textAccent }}>
-                  {profile.status || 'Set status'}
-                </Text>
-              </Pressable>
             </View>
-
-            <Icon name="chevron-right" size={16} color={C.slate300} strokeWidth={2.4} />
           </View>
 
           <Divider />
@@ -114,79 +126,142 @@ export function ProfileScreen() {
           </View>
         </View>
 
-        {/* ── Notifications (flat list with inline expansions) ── */}
-        <SectionHeader>Notifications</SectionHeader>
-        <ToggleRow
-          icon="sun"
-          title="Daily digest"
-          subtitle="A morning summary of today's tasks"
-          value={notifications.dailyDigest}
-          onValueChange={(v) => updateNotifications({ dailyDigest: v })}
-        />
-        <Divider />
-        <ToggleRow
-          icon="bell"
-          title="Task reminders"
-          subtitle="Remind me before a task is due"
-          value={notifications.taskReminders}
-          onValueChange={(v) => updateNotifications({ taskReminders: v })}
-        />
-        {notifications.taskReminders && (
-          <>
-            <Divider />
-            <LeadTimeRow
-              value={notifications.leadTime}
-              onChange={(id) => updateNotifications({ leadTime: id })}
-            />
-          </>
-        )}
-        <Divider />
-        <ToggleRow
-          icon="repeat"
-          title="Repeating-note nudges"
-          subtitle="A nudge when a recurring note comes due"
-          value={notifications.noteNudges}
-          onValueChange={(v) => updateNotifications({ noteNudges: v })}
-        />
-        <Divider />
-        <ToggleRow
-          icon="moon"
-          title="Quiet hours"
-          subtitle={qh.enabled ? `${fmtTime(qh.start)} – ${fmtTime(qh.end)}` : 'Silence notifications overnight'}
-          value={qh.enabled}
-          onValueChange={(v) => updateNotifications({ quietHours: { ...qh, enabled: v } })}
-        />
-        {qh.enabled && (
-          <>
-            <Divider />
-            <QuietHoursRow
-              start={fmtTime(qh.start)}
-              end={fmtTime(qh.end)}
-              onStartPress={() => setQuietStartOpen(true)}
-              onEndPress={() => setQuietEndOpen(true)}
-            />
-          </>
-        )}
+        {/* ── Account (guest vs signed-in + cloud sync status) ── */}
+        <SettingsCard title="Account">
+          {!user || isGuest ? (
+            <Pressable
+              onPress={() => router.push('/login')}
+              accessibilityRole="button"
+              accessibilityLabel="Sign in to sync across devices"
+              className="flex-row items-center gap-3 px-4 py-3 active:opacity-70"
+            >
+              <View className="w-9 h-9 rounded-full items-center justify-center" style={{ backgroundColor: theme.surface }}>
+                <Icon name="user" size={17} color={theme.textSoft} strokeWidth={2.2} />
+              </View>
+              <View className="flex-1 min-w-0">
+                <Text className="text-[14px] font-extrabold text-slate-800">Sign in to sync across devices</Text>
+                <Text className="text-[11px] font-semibold text-slate-400 mt-0.5">
+                  Guest — your data stays on this device
+                </Text>
+              </View>
+              <Icon name="chevron-right" size={15} color={C.slate300} strokeWidth={2.4} />
+            </Pressable>
+          ) : (
+            <>
+              <View className="flex-row items-center gap-3 px-4 py-3">
+                <View className="w-9 h-9 rounded-full items-center justify-center" style={{ backgroundColor: theme.surface }}>
+                  <Icon name="check" size={16} color={C.emerald400} strokeWidth={3} />
+                </View>
+                <View className="flex-1 min-w-0">
+                  <Text className="text-[14px] font-extrabold text-slate-800" numberOfLines={1}>
+                    {user?.email ?? 'Signed in'}
+                  </Text>
+                  <Text className="text-[11px] font-semibold text-slate-400 mt-0.5">
+                    {syncMeta.syncedAt ? `Synced to cloud · ${new Date(syncMeta.syncedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Syncing…'}
+                  </Text>
+                </View>
+              </View>
+              <Divider />
+              <FooterRow label="Sign out" danger onPress={() => logOut()} />
+            </>
+          )}
+        </SettingsCard>
+
+        {/* ── Notifications (card list with inline expansions) ── */}
+        <SettingsCard title="Notifications">
+          <ToggleRow
+            icon="sun"
+            title="Daily digest"
+            subtitle="A morning summary of today's tasks"
+            value={notifications.dailyDigest}
+            onValueChange={(v) => updateNotifications({ dailyDigest: v })}
+          />
+          {notifications.dailyDigest && (
+            <>
+              <Divider />
+              <DigestTimeRow
+                label={fmtTime(notifications.digestTime)}
+                onPress={() => setDigestTimeOpen(true)}
+              />
+            </>
+          )}
+          <Divider />
+          <ToggleRow
+            icon="bell"
+            title="Task reminders"
+            subtitle="Remind me before a task is due"
+            value={notifications.taskReminders}
+            onValueChange={(v) => updateNotifications({ taskReminders: v })}
+          />
+          {notifications.taskReminders && (
+            <>
+              <Divider />
+              <LeadTimeRow
+                value={notifications.leadTime}
+                onChange={(id) => updateNotifications({ leadTime: id })}
+              />
+            </>
+          )}
+          <Divider />
+          <ToggleRow
+            icon="repeat"
+            title="Repeating-note nudges"
+            subtitle="A nudge when a recurring note comes due"
+            value={notifications.noteNudges}
+            onValueChange={(v) => updateNotifications({ noteNudges: v })}
+          />
+          <Divider />
+          <ToggleRow
+            icon="moon"
+            title="Quiet hours"
+            subtitle={qh.enabled ? `${fmtTime(qh.start)} – ${fmtTime(qh.end)}` : 'Silence notifications overnight'}
+            value={qh.enabled}
+            onValueChange={(v) => updateNotifications({ quietHours: { ...qh, enabled: v } })}
+          />
+          {qh.enabled && (
+            <>
+              <Divider />
+              <QuietHoursRow
+                start={fmtTime(qh.start)}
+                end={fmtTime(qh.end)}
+                onStartPress={() => setQuietStartOpen(true)}
+                onEndPress={() => setQuietEndOpen(true)}
+              />
+            </>
+          )}
+          <Divider />
+          <FooterRow
+            label="Notification permission"
+            value={permission === 'granted' ? 'Allowed' : permission === 'undetermined' ? 'Ask on enable' : 'Blocked'}
+            danger={permission === 'denied'}
+            onPress={() => Linking.openSettings()}
+          />
+        </SettingsCard>
 
         {/* ── Theme (switcher) ── */}
-        <SectionHeader>Theme</SectionHeader>
-        <ThemeRow />
+        <SettingsCard title="Theme">
+          <ThemeRow />
+          <Divider />
+          <BackgroundRow />
+        </SettingsCard>
 
         {/* ── About (footer) ── */}
-        <SectionHeader>About</SectionHeader>
-        <FooterRow label="Version" value="1.0.0" />
-        <Divider />
-        <FooterRow label="Privacy Policy" onPress={() => showToast('Coming soon')} />
-        <Divider />
-        <FooterRow label="Terms of Service" onPress={() => showToast('Coming soon')} />
+        <SettingsCard title="About">
+          <FooterRow label="Version" value="1.0.0" />
+          <Divider />
+          <FooterRow label="Privacy Policy" onPress={() => router.push('/privacy')} />
+          <Divider />
+          <FooterRow label="Terms of Service" onPress={() => router.push('/terms')} />
+        </SettingsCard>
 
         {/* ── Data (footer) ── */}
-        <SectionHeader>Data</SectionHeader>
-        <FooterRow label="Export my data" onPress={() => showToast('Coming soon')} />
-        <Divider />
-        <FooterRow label="Clear cache" onPress={() => showToast('Cache cleared ✓')} />
-        <Divider />
-        <FooterRow label="Delete account" danger onPress={() => showToast('Prototype — nothing deleted')} />
+        <SettingsCard title="Data">
+          <FooterRow label="Export my data" onPress={() => showToast('Coming soon')} />
+          <Divider />
+          <FooterRow label="Clear cache" onPress={() => showToast('Cache cleared ✓')} />
+          <Divider />
+          <FooterRow label="Delete account" danger onPress={() => showToast('Prototype — nothing deleted')} />
+        </SettingsCard>
       </ScrollView>
 
       {/* Picker overlays */}
@@ -198,15 +273,6 @@ export function ProfileScreen() {
         onConfirm={(a) => {
           updateProfile({ avatar: a });
           setAvatarOpen(false);
-        }}
-      />
-      <StatusPickerModal
-        visible={statusOpen}
-        current={profile.status}
-        onCancel={() => setStatusOpen(false)}
-        onConfirm={(s) => {
-          updateProfile({ status: s });
-          setStatusOpen(false);
         }}
       />
       <TimePickerModal
@@ -227,20 +293,16 @@ export function ProfileScreen() {
           setQuietEndOpen(false);
         }}
       />
+      <TimePickerModal
+        visible={digestTimeOpen}
+        initial={notifications.digestTime}
+        onCancel={() => setDigestTimeOpen(false)}
+        onConfirm={(t) => {
+          updateNotifications({ digestTime: t });
+          setDigestTimeOpen(false);
+        }}
+      />
     </View>
-  );
-}
-
-/** Uppercase micro-header for each settings section. */
-function SectionHeader({ children }: { children: string }) {
-  const { theme } = useAppState();
-  return (
-    <Text
-      className="text-[10px] font-extrabold uppercase tracking-widest mb-3 mt-6"
-      style={{ color: theme.textSoft }}
-    >
-      {children}
-    </Text>
   );
 }
 
@@ -270,6 +332,108 @@ function ThemeRow() {
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+/** Custom background image: tap the row to pick a photo, pick a bundled
+ * preset below, or remove everything (back to the plain themed background). */
+function BackgroundRow() {
+  const { background, setBackground, showToast, theme } = useAppState();
+  const [busy, setBusy] = useState(false);
+  const preview = backgroundSource(background);
+
+  const pick = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const uri = await pickAndStoreBackground(background);
+      if (uri) {
+        setBackground(uri);
+        showToast('Background set 🎨');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = () => {
+    // Presets are bundled assets — only the user-picked photo is a file to delete.
+    if (background && !isPreset(background)) removeBackgroundFile(background);
+    setBackground(null);
+    showToast('Background removed');
+  };
+
+  return (
+    <View className="px-4 py-3">
+      <Pressable
+        onPress={pick}
+        accessibilityRole="button"
+        accessibilityLabel="Choose background image"
+        className={`flex-row items-center gap-3 active:opacity-70 ${busy ? 'opacity-60' : ''}`}
+      >
+        <View className="w-7 items-center justify-center">
+          <Icon name="camera" size={17} color={C.slate400} />
+        </View>
+        <View className="flex-1 pr-1">
+          <Text className="text-[15px] font-medium text-slate-800">Background image</Text>
+          <Text className="text-[12px] font-normal text-slate-400 mt-0.5">
+            {background ? 'A photo is set behind the app' : 'Set a photo behind the app'}
+          </Text>
+        </View>
+        {background ? (
+          preview ? <Image source={preview} className="w-11 h-11 rounded-xl" /> : null
+        ) : (
+          <Icon name="chevron-right" size={15} color={C.slate300} strokeWidth={2.4} />
+        )}
+      </Pressable>
+
+      {/* Bundled pre-made backgrounds — plain theme stays the default. */}
+      <View className="mt-4">
+        <Header className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mb-2">
+          Pre-made backgrounds
+        </Header>
+        <View className="flex-row gap-2.5">
+          {BACKGROUND_PRESETS.map((p) => {
+            const on = background === p.id;
+            return (
+              <Pressable
+                key={p.id}
+                onPress={() => {
+                  setBackground(p.id);
+                  showToast(`Background set · ${p.label} 🎨`);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Use ${p.label} background`}
+                accessibilityState={{ selected: on }}
+                className="active:scale-95"
+              >
+                <Image
+                  source={p.source}
+                  className="w-16 h-16 rounded-xl"
+                  style={{
+                    borderWidth: 2,
+                    borderColor: on ? theme.primary : 'transparent',
+                    opacity: on ? 1 : 0.85,
+                  }}
+                />
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {background && (
+        <Pressable
+          onPress={remove}
+          accessibilityRole="button"
+          accessibilityLabel="Remove background image"
+          className="self-end flex-row items-center gap-1 px-2 py-1.5 mt-2 active:opacity-70"
+        >
+          <Icon name="trash" size={13} color={C.rose500} strokeWidth={2.2} />
+          <Text className="text-xs font-medium text-rose-500">Remove</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -309,34 +473,67 @@ function ToggleRow({
   );
 }
 
-/** Indented lead-time chips under "Task reminders". */
+/** Lead time under "Task reminders" — a dropdown: label + current value +
+ * chevron on the row; tapping expands a list of options with a check on the
+ * selected one. */
 function LeadTimeRow({ value, onChange }: { value: LeadTime; onChange(id: LeadTime): void }) {
   const { theme } = useAppState();
+  const [open, setOpen] = useState(false);
+  const current = LEAD_TIME_OPTIONS.find((o) => o.id === value);
+
   return (
     <View className="px-4 pl-14 py-3">
-      <Text className="text-[11px] font-bold text-slate-400 mb-2">Lead time</Text>
-      <View className="flex-row flex-wrap gap-2">
-        {LEAD_TIME_OPTIONS.map((o) => {
-          const on = o.id === value;
-          return (
-            <Pressable
-              key={o.id}
-              onPress={() => onChange(o.id)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              className="px-3 py-1.5 rounded-full active:scale-95"
-              style={{ backgroundColor: on ? theme.primary : theme.surface }}
-            >
-              <Text
-                style={on ? { color: theme.onPrimary } : { color: theme.textAccent }}
-                className="text-[11px] font-bold"
+      <Pressable
+        onPress={() => setOpen((o) => !o)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel="Lead time"
+        className="flex-row items-center justify-between active:opacity-70"
+      >
+        <Text className="text-[11px] font-bold text-slate-400">Lead time</Text>
+        <View className="flex-row items-center gap-1.5">
+          <Text className="text-xs font-bold" style={{ color: theme.textAccent }}>
+            {current?.label ?? value}
+          </Text>
+          <Icon
+            name={open ? 'chevron-up' : 'chevron-down'}
+            size={14}
+            color={C.slate400}
+            strokeWidth={2.4}
+          />
+        </View>
+      </Pressable>
+
+      {open && (
+        <View className="mt-2 rounded-2xl overflow-hidden" style={{ backgroundColor: theme.surface }}>
+          {LEAD_TIME_OPTIONS.map((o, i) => {
+            const on = o.id === value;
+            return (
+              <Pressable
+                key={o.id}
+                onPress={() => {
+                  onChange(o.id);
+                  setOpen(false);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                className="flex-row items-center justify-between px-3 py-2.5"
+                style={
+                  i > 0 ? { borderTopWidth: 1, borderTopColor: hexA(theme.border, 0.3) } : undefined
+                }
               >
-                {o.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+                <Text
+                  className={`text-[13px] ${on ? 'font-bold' : 'font-normal'}`}
+                  style={{ color: on ? theme.primary : theme.textAccent }}
+                >
+                  {o.label}
+                </Text>
+                {on && <Icon name="check" size={14} color={theme.primary} strokeWidth={3} />}
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 }
@@ -374,8 +571,18 @@ function TimeChip({ label, onPress }: { label: string; onPress(): void }) {
       className="rounded-full px-3 py-1.5 active:opacity-70"
       style={{ backgroundColor: theme.surface }}
     >
-      <Text className="text-[11px] font-bold" style={{ color: theme.textAccent }}>{label}</Text>
+      <Header className="text-[11px] font-bold" style={{ color: theme.textAccent }}>{label}</Header>
     </Pressable>
+  );
+}
+
+/** Digest time row under "Daily digest". */
+function DigestTimeRow({ label, onPress }: { label: string; onPress(): void }) {
+  return (
+    <View className="flex-row items-center gap-2 px-4 pl-14 py-3">
+      <Text className="text-xs font-bold text-slate-400">Deliver at</Text>
+      <TimeChip label={label} onPress={onPress} />
+    </View>
   );
 }
 
@@ -397,7 +604,7 @@ function FooterRow({
         {label}
       </Text>
       <View className="flex-row items-center gap-1">
-        {value ? <Text className="text-sm font-medium text-slate-400">{value}</Text> : null}
+        {value ? <Header className="text-sm font-medium text-slate-400">{value}</Header> : null}
         {onPress ? <Icon name="chevron-right" size={15} color={C.slate300} strokeWidth={2.4} /> : null}
       </View>
     </View>

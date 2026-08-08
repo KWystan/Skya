@@ -3,7 +3,8 @@
  * Two sections: **Progress** (pick the pie fill 6/6…1/6) and **Mood** (plain
  * borderless emojis). Tapping any option commits immediately.
  */
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Header, Text } from '@/components/text';
 import { useAppState } from '@/hooks/use-app-state';
 import { hexA } from '@/utils/theme';
 import { PROGRESS_BY_PRIORITY, type Task, type TaskMark } from '@/utils/events';
@@ -53,15 +54,15 @@ export function MarkPickerModal({
           className="w-full max-w-sm rounded-3xl border shadow-sm px-5 py-4"
           style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.6) }}
         >
-          <Text className="text-[17px] font-extrabold text-slate-800 text-center mb-4">Mark</Text>
+          <Header className="text-[17px] font-extrabold text-slate-800 text-center mb-4">Mark</Header>
 
           {/* Progress — pie fill level */}
-          <Text
-            className="text-[10px] font-extrabold uppercase tracking-widest mb-2"
+            <Header
+              className="text-[10px] font-extrabold uppercase tracking-widest mb-2"
             style={{ color: theme.textSoft }}
           >
             Progress
-          </Text>
+          </Header>
           <View className="flex-row justify-between">
             {PROGRESS_LEVELS.map((n) => {
               const on = task.mark !== 'mood' && currentFill === n;
@@ -80,24 +81,24 @@ export function MarkPickerModal({
                   >
                     <ProgressPie color={color} filled={n} done={false} size={24} />
                   </View>
-                  <Text
+                  <Header
                     style={on ? { color: theme.textAccent } : undefined}
                     className={`text-[10px] font-bold ${on ? '' : 'text-slate-400'}`}
                   >
                     {n}/6
-                  </Text>
+                  </Header>
                 </Pressable>
               );
             })}
           </View>
 
           {/* Mood — plain emojis, no borders */}
-          <Text
-            className="text-[10px] font-extrabold uppercase tracking-widest mb-2 mt-5"
+            <Header
+              className="text-[10px] font-extrabold uppercase tracking-widest mb-2 mt-5"
             style={{ color: theme.textSoft }}
           >
             Mood
-          </Text>
+          </Header>
           <View className="flex-row justify-between items-center">
             {MARK_MOODS.map((m) => {
               const on = task.mark === 'mood' && m === task.mood;

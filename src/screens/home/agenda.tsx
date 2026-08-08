@@ -3,7 +3,8 @@
  * followed by any routines that fire that day. Borderless card with minimal
  * rows — icon tile, title, category bar; tapping a task opens the edit sheet.
  */
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Header, Text } from '@/components/text';
 import { useMemo } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { longWeekday, MONTHS } from '@/utils/date';
@@ -14,7 +15,7 @@ import { Checkbox } from '@/components/checkbox';
 import { Icon } from '@/components/icon';
 
 export function Agenda() {
-  const { selected, selectedK, covering, notes, toggleNoteDone, openEditTask, catStyle } = useAppState();
+  const { selected, selectedK, covering, notes, toggleNoteDone, openDetail, catStyle, deleteNote, showToast } = useAppState();
 
   const items = useMemo(
     () => covering(selectedK).sort((a, b) => (a.start < b.start ? -1 : 1)),
@@ -28,9 +29,9 @@ export function Agenda() {
   return (
     <View className="mt-3 bg-white rounded-3xl shadow-sm p-4">
       <View className="mb-3">
-        <Text className="text-[15px] font-extrabold text-slate-800">
+        <Header className="text-[15px] font-extrabold text-slate-800">
           {longWeekday(selected)}, {MONTHS[selected.getMonth()]} {selected.getDate()}
-        </Text>
+        </Header>
       </View>
 
       <View className="gap-2">
@@ -39,7 +40,7 @@ export function Agenda() {
           return (
             <Pressable
               key={ev.id}
-              onPress={() => openEditTask(ev)}
+              onPress={() => openDetail(ev)}
               accessibilityRole="button"
               className="flex-row items-center gap-3 bg-brand-50/70 rounded-2xl px-3 py-2.5 active:scale-[.98]"
             >
@@ -57,7 +58,7 @@ export function Agenda() {
         {dayNotes.length > 0 && (
           <View className="flex-row items-center gap-2 pt-1">
             <Icon name="repeat" size={11} color={C.brand500} strokeWidth={3} />
-            <Text className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Repeating</Text>
+            <Header className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Repeating</Header>
             <View className="flex-1 h-px bg-brand-200/40" />
           </View>
         )}
@@ -83,6 +84,18 @@ export function Agenda() {
                 >
                   {n.title}
                 </Text>
+                <Pressable
+                  onPress={() => {
+                    deleteNote(n.id);
+                    showToast('Removed from all days 🗑');
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${n.title}`}
+                  hitSlop={6}
+                  className="w-7 h-7 rounded-full items-center justify-center active:scale-90 shrink-0"
+                >
+                  <Icon name="trash" size={14} color={C.slate300} strokeWidth={2} />
+                </Pressable>
               </View>
             );
           }
@@ -102,6 +115,18 @@ export function Agenda() {
               >
                 {n.title}
               </Text>
+              <Pressable
+                onPress={() => {
+                  deleteNote(n.id);
+                  showToast('Removed from all days 🗑');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete ${n.title}`}
+                hitSlop={6}
+                className="w-7 h-7 rounded-full items-center justify-center active:scale-90 shrink-0"
+              >
+                <Icon name="trash" size={14} color={C.slate300} strokeWidth={2} />
+              </Pressable>
             </Gradient>
           );
         })}

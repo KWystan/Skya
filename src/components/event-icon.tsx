@@ -6,7 +6,7 @@
  * assets/icons/flaticon/ (see FLATICON_CATALOG in utils/flaticon.ts), then run
  * `node scripts/embed-flaticon.mjs` to register it here.
  */
-import { Text } from 'react-native';
+import { Text } from '@/components/text';
 import { SvgXml } from 'react-native-svg';
 import { flaticonXml } from '@/utils/flaticon';
 

@@ -4,7 +4,8 @@
  * mark picker on tap. Sits inside the row's edit Pressable: the inner
  * Pressable claims the touch, so tapping the mark never opens the editor.
  */
-import { Pressable, Text } from 'react-native';
+import { Pressable } from 'react-native';
+import { Text } from '@/components/text';
 import { useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { PROGRESS_BY_PRIORITY, type Task } from '@/utils/events';

@@ -8,9 +8,11 @@
 import {
   DEFAULT_NOTIFICATIONS,
   DEFAULT_PROFILE,
+  DEFAULT_SYNC,
   DEFAULT_THEME,
   type NotificationPrefs,
   type ProfileSettings,
+  type SyncMeta,
 } from './settings';
 import { type CustomCategory, type Note, type Task, type TaskTemplate } from './events';
 import type { ThemeId } from './theme';
@@ -25,6 +27,10 @@ export interface Snapshot {
   notifications: NotificationPrefs;
   /** Active theme id (`sky` | `classic`). */
   theme: ThemeId;
+  /** Custom background image URI (file in the documents dir); null = none. */
+  background: string | null;
+  /** Cloud-sync bookkeeping (last successful sync time). */
+  sync: SyncMeta;
 }
 
 /** `hydrateAll()` result: the persisted snapshot plus the next free id counters. */
@@ -45,6 +51,8 @@ export function hydrateAll(): Hydrated {
     profile: DEFAULT_PROFILE,
     notifications: DEFAULT_NOTIFICATIONS,
     theme: DEFAULT_THEME,
+    background: null,
+    sync: DEFAULT_SYNC,
     uidNext: 1,
     catNext: 1,
   };

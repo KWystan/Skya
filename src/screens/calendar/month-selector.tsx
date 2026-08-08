@@ -1,76 +1,248 @@
 /**
- * Month / year selector row: month label that opens the picker popover, prev /
- * next month arrows, the profile status badge (when one is set) and a Today
- * chip. The popover reuses the "giant absolute backdrop" pattern so a tap
- * anywhere outside closes it.
+ * Calendar top row: view-aware label + prev/next navigation (month / year /
+ * week depending on the active view), the view-mode dropdown (Year / Month /
+ * Week), a category-filter dropdown (icon button) and a Today button.
+ * Popovers reuse the "giant absolute backdrop" pattern so a tap anywhere
+ * outside closes them.
  */
-import { Pressable, Text, View } from 'react-native';
-import { useState } from 'react';
-import { useRouter } from 'expo-router';
-import { useAppState } from '@/hooks/use-app-state';
-import { MONTHS } from '@/utils/date';
-import { STATUS_OPTIONS } from '@/utils/settings';
-import { C } from '@/utils/colors';
+import { Pressable, View } from 'react-native';
+import { Header, Text } from '@/components/text';
+import { useMemo, useState } from 'react';
+import { useAppState, type CalendarView } from '@/hooks/use-app-state';
+import { addDays, mondayOf, MONTHS, parseKey } from '@/utils/date';
 import { hexA } from '@/utils/theme';
+import { C } from '@/utils/colors';
 import { Gradient } from '@/components/gradient';
 import { Icon } from '@/components/icon';
 
-export function MonthSelector() {
-  const { viewY, viewM, changeMonth, jumpToday, setViewMonth, profile, theme } = useAppState();
-  const router = useRouter();
+const VIEW_LABEL: Record<CalendarView, string> = { year: 'Year', month: 'Month', week: 'Week' };
+
+const NAV_LABEL: Record<CalendarView, { prev: string; next: string }> = {
+  year: { prev: 'Previous year', next: 'Next year' },
+  month: { prev: 'Previous month', next: 'Next month' },
+  week: { prev: 'Previous week', next: 'Next week' },
+};
+
+export function MonthSelector({
+  filter,
+  onFilterChange,
+  view,
+  onViewChange,
+}: {
+  /** 'all' or a category id — controls which calendar dots are highlighted. */
+  filter: string;
+  onFilterChange(id: string): void;
+  /** Active calendar view mode. */
+  view: CalendarView;
+  onViewChange(v: CalendarView): void;
+}) {
+  const { viewY, viewM, selectedK, changeMonth, changeWeek, jumpToday, setViewMonth, theme, categories, catStyle } =
+    useAppState();
   const [open, setOpen] = useState(false);
   const [popYear, setPopYear] = useState(viewY);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [viewOpen, setViewOpen] = useState(false);
   const today = new Date();
-  /** The chosen status badge, or null when unset — an empty status hides the pill. */
-  const status = profile.status ? STATUS_OPTIONS.find((s) => s.id === profile.status) : null;
 
   const togglePop = () => {
     if (!open) setPopYear(viewY);
     setOpen((v) => !v);
   };
 
+  /** Header label per view: "Aug, 2026" · "2026" · "Aug 3 – 9, 2026". */
+  const label = useMemo(() => {
+    if (view === 'year') return String(viewY);
+    if (view === 'month') return `${MONTHS[viewM]}, ${viewY}`;
+    const mon = mondayOf(parseKey(selectedK));
+    const sun = addDays(mon, 6);
+    const sameMonth = mon.getMonth() === sun.getMonth();
+    return `${MONTHS[mon.getMonth()]} ${mon.getDate()} – ${
+      sameMonth ? '' : `${MONTHS[sun.getMonth()]} `
+    }${sun.getDate()}, ${sun.getFullYear()}`;
+  }, [view, viewY, viewM, selectedK]);
+
+  /** Prev/next navigation depends on the active view. */
+  const nav = (delta: number) => {
+    if (view === 'year') {
+      setViewMonth(viewY + delta, viewM);
+    } else if (view === 'week') {
+      changeWeek(delta);
+    } else {
+      changeMonth(delta);
+    }
+  };
+
+  /** Filter options: 'all' + one entry per category (icon + label + dot). */
+  const filterOpts = useMemo(
+    () => [
+      { id: 'all', label: 'All categories', icon: 'layers' as const, color: C.slate800 },
+      ...categories.map((c) => ({
+        id: c.id,
+        label: c.label,
+        icon: c.icon,
+        color: catStyle(c.id).color,
+      })),
+    ],
+    [categories, catStyle],
+  );
+  const active = filterOpts.find((o) => o.id === filter) ?? filterOpts[0];
+
   return (
-    <View className="relative z-30">
+    <View className="relative z-30 pt-4">
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-2">
           <Pressable
-            onPress={togglePop}
+            onPress={view === 'month' ? togglePop : () => onViewChange('month')}
             accessibilityRole="button"
-            accessibilityLabel="Pick month"
+            accessibilityLabel={view === 'month' ? 'Pick month' : 'Switch to month view'}
             className="flex-row items-center gap-1.5 active:scale-95"
           >
-            <Text className="text-[19px] font-extrabold text-slate-800">
-              {MONTHS[viewM]}, {viewY}
-            </Text>
-            <Icon name="chevron-down" size={14} color={C.brand500} strokeWidth={3} />
+            <Header className="text-[19px] font-extrabold text-slate-800">{label}</Header>
+            <Icon name="chevron-down" size={14} color={C.slate800} strokeWidth={3} />
           </Pressable>
-          <NavArrow onPress={() => changeMonth(-1)} label="Previous month" glyph="‹" />
-          <NavArrow onPress={() => changeMonth(1)} label="Next month" glyph="›" />
+          <NavArrow onPress={() => nav(-1)} label={NAV_LABEL[view].prev} icon="chevron-left" />
+          <NavArrow onPress={() => nav(1)} label={NAV_LABEL[view].next} icon="chevron-right" />
         </View>
 
         <View className="flex-row items-center gap-2">
-          {status && (
-            <Pressable
-              onPress={() => router.push('/profile')}
-              accessibilityRole="button"
-              accessibilityLabel="Set status"
-              className="flex-row items-center gap-1.5 bg-white border px-3 py-2 rounded-full active:scale-95 shadow-sm"
-              style={{ borderColor: theme.border }}
-            >
-              <View className={`w-2 h-2 rounded-full ${status.dot}`} />
-              <Text className="text-xs font-extrabold text-slate-600">{status.label}</Text>
-            </Pressable>
-          )}
+          {/* View-mode dropdown — labeled pill so the active view is obvious. */}
+          <Pressable
+            onPress={() => setViewOpen((v) => !v)}
+            accessibilityRole="button"
+            accessibilityLabel="Switch calendar view"
+            className="h-9 px-2.5 flex-row items-center gap-1.5 rounded-full active:scale-95"
+            style={{ backgroundColor: hexA(theme.card, 0.85) }}
+          >
+            <Icon name="layers" size={14} color={C.slate800} strokeWidth={2.4} />
+            <Text className="text-xs font-extrabold text-slate-800">{VIEW_LABEL[view]}</Text>
+            <Icon name="chevron-down" size={11} color={C.slate800} strokeWidth={3} />
+          </Pressable>
+
+          {/* Category-filter dropdown — icon-only trigger on the top row. */}
+          <Pressable
+            onPress={() => setFilterOpen((v) => !v)}
+            accessibilityRole="button"
+            accessibilityLabel="Filter by category"
+            className="w-9 h-9 rounded-full items-center justify-center active:scale-90"
+            style={{ backgroundColor: hexA(theme.card, 0.85) }}
+          >
+            <Icon name={active.icon} size={16} color={C.slate800} strokeWidth={2.4} />
+          </Pressable>
+
           <Pressable
             onPress={jumpToday}
             accessibilityRole="button"
-            className="px-3.5 py-2 rounded-full active:scale-95 shadow-sm"
-            style={{ backgroundColor: theme.surface }}
+            accessibilityLabel="Jump to today"
+            className="w-9 h-9 rounded-full items-center justify-center active:scale-90"
+            style={{ backgroundColor: hexA(theme.card, 0.85) }}
           >
-            <Text className="text-xs font-extrabold" style={{ color: theme.textAccent }}>Today</Text>
+            <Icon name="calendar" size={16} color={C.slate800} strokeWidth={2.4} />
           </Pressable>
         </View>
       </View>
+
+      {viewOpen && (
+        <>
+          {/* Giant invisible backdrop: intercepts any tap outside the dropdown. */}
+          <Pressable
+            onPress={() => setViewOpen(false)}
+            className="absolute -top-64 -left-64 w-[9999px] h-[9999px]"
+          />
+          <View
+            className="absolute right-0 top-12 w-[180px] rounded-2xl shadow-xl border p-1.5 z-40"
+            style={{ backgroundColor: theme.card, borderColor: theme.border }}
+          >
+            {(['year', 'month', 'week'] as const).map((v) => {
+              const on = view === v;
+              return (
+                <Pressable
+                  key={v}
+                  onPress={() => {
+                    onViewChange(v);
+                    setViewOpen(false);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  className="flex-row items-center gap-2.5 px-3 py-2.5 rounded-xl active:scale-[.97]"
+                  style={on ? { backgroundColor: theme.surface } : undefined}
+                >
+                  <Icon
+                    name={v === 'month' ? 'calendar' : v === 'week' ? 'list' : 'layers'}
+                    size={14}
+                    color={on ? C.slate800 : C.slate500}
+                    strokeWidth={2.4}
+                  />
+                  <Text
+                    style={on ? { color: theme.textAccent } : undefined}
+                    className={`text-[13px] font-bold ${on ? '' : 'text-slate-600'}`}
+                  >
+                    {VIEW_LABEL[v]}
+                  </Text>
+                  {on && (
+                    <View className="ml-auto">
+                      <Icon name="check" size={14} color={theme.primary} strokeWidth={3} />
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
+      )}
+
+      {filterOpen && (
+        <>
+          {/* Giant invisible backdrop: intercepts any tap outside the dropdown. */}
+          <Pressable
+            onPress={() => setFilterOpen(false)}
+            className="absolute -top-64 -left-64 w-[9999px] h-[9999px]"
+          />
+          <View
+            className="absolute right-0 top-12 w-[210px] rounded-2xl shadow-xl border p-1.5 z-40"
+            style={{ backgroundColor: theme.card, borderColor: theme.border }}
+          >
+            {filterOpts.map((o) => {
+              const on = filter === o.id;
+              return (
+                <Pressable
+                  key={o.id}
+                  onPress={() => {
+                    onFilterChange(on ? 'all' : o.id);
+                    setFilterOpen(false);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  className="flex-row items-center gap-2.5 px-3 py-2.5 rounded-xl active:scale-[.97]"
+                  style={on ? { backgroundColor: theme.surface } : undefined}
+                >
+                  <View
+                    className="w-6 h-6 rounded-lg items-center justify-center"
+                    style={{ backgroundColor: on ? hexA(theme.primary, 0.12) : undefined }}
+                  >
+                    <Icon
+                      name={o.icon}
+                      size={13}
+                      color={on ? C.slate800 : o.color}
+                      strokeWidth={2.4}
+                    />
+                  </View>
+                  <Text
+                    style={on ? { color: theme.textAccent } : undefined}
+                    className={`text-[13px] font-bold ${on ? '' : 'text-slate-600'}`}
+                  >
+                    {o.label}
+                  </Text>
+                  {on && (
+                    <View className="ml-auto">
+                      <Icon name="check" size={14} color={theme.primary} strokeWidth={3} />
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
+      )}
 
       {open && (
         <>
@@ -93,7 +265,7 @@ export function MonthSelector() {
               >
                 <Text className="font-bold text-base" style={{ color: theme.textAccent }}>‹</Text>
               </Pressable>
-              <Text className="text-[15px] font-extrabold text-slate-800">{popYear}</Text>
+              <Header className="text-[15px] font-extrabold text-slate-800">{popYear}</Header>
               <Pressable
                 onPress={() => setPopYear((y) => y + 1)}
                 accessibilityRole="button"
@@ -159,17 +331,25 @@ export function MonthSelector() {
   );
 }
 
-function NavArrow({ onPress, label, glyph }: { onPress(): void; label: string; glyph: string }) {
+function NavArrow({
+  onPress,
+  label,
+  icon,
+}: {
+  onPress(): void;
+  label: string;
+  icon: 'chevron-left' | 'chevron-right';
+}) {
   const { theme } = useAppState();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      className="w-8 h-8 rounded-full bg-white border items-center justify-center shadow-sm active:scale-90"
-      style={{ borderColor: theme.border }}
+      className="w-8 h-8 rounded-full items-center justify-center active:scale-90"
+      style={{ backgroundColor: hexA(theme.card, 0.85) }}
     >
-      <Text className="text-slate-500 font-bold text-base leading-none">{glyph}</Text>
+      <Icon name={icon} size={17} color={C.slate800} strokeWidth={2.6} />
     </Pressable>
   );
 }

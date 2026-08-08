@@ -3,7 +3,8 @@
  * add-note form (emoji, title, repeat schedule, optional time). Routines can be
  * checked off per day and deleted.
  */
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { FONT_HEADER, Header, Text, TextInput } from '@/components/text';
 import { useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { DOW, keyOf } from '@/utils/date';
@@ -63,7 +64,7 @@ export function DailyNotes() {
           <Gradient colors={[C.brand50, C.brand200]} className="w-8 h-8 rounded-full items-center justify-center">
             <Icon name="repeat" size={15} color={C.brand900} strokeWidth={2.4} />
           </Gradient>
-          <Text className="text-[15px] font-extrabold text-slate-800">Daily Notes</Text>
+          <Header className="text-[15px] font-extrabold text-slate-800">Daily Notes</Header>
         </View>
         <Pressable
           onPress={toggleForm}
@@ -160,9 +161,9 @@ export function DailyNotes() {
           )}
 
           <View className="flex-row items-center">
-            <Text className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500">
+            <Header className="text-[10px] font-extrabold uppercase tracking-widest text-brand-500">
               Time · optional
-            </Text>
+            </Header>
             <TextInput
               value={fTime}
               onChangeText={(t) => setFTime(t.replace(/[^\d:]/g, '').slice(0, 5))}
@@ -171,6 +172,7 @@ export function DailyNotes() {
               keyboardType="numbers-and-punctuation"
               maxLength={5}
               className="ml-auto text-xs font-bold text-brand-900 p-0 w-16 text-right"
+              style={{ fontFamily: FONT_HEADER }}
             />
           </View>
 
@@ -225,10 +227,10 @@ export function DailyNotes() {
                   >
                     {n.title}
                   </Text>
-                  <Text className="text-[11px] font-semibold text-slate-400 mt-0.5">
+                  <Header className="text-[11px] font-semibold text-slate-400 mt-0.5">
                     {repeatLabel(n)}
                     {n.time ? ` · ${n.time}` : ''}
-                  </Text>
+                  </Header>
                 </View>
                 <Pressable
                   onPress={() => {

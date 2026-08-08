@@ -3,7 +3,8 @@
  * chrome as the single-date picker, but every day tap toggles it in the set and
  * Done commits the sorted `YYYY-MM-DD` keys.
  */
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Header, Text } from '@/components/text';
 import { useEffect, useMemo, useState } from 'react';
 import { DOW, MONTHS, daysInMonth, keyOf, makeKey, parseKey } from '@/utils/date';
 import { useAppState } from '@/hooks/use-app-state';
@@ -93,7 +94,7 @@ export function SpecificDatesModal({
           className="w-full max-w-sm rounded-3xl border shadow-sm px-5 py-4"
           style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.6) }}
         >
-          <Text className="text-[17px] font-extrabold text-slate-800 text-center mb-2">Select dates</Text>
+          <Header className="text-[17px] font-extrabold text-slate-800 text-center mb-2">Select dates</Header>
 
           {/* Month header */}
           <View className="flex-row items-center justify-between">
@@ -106,9 +107,9 @@ export function SpecificDatesModal({
             >
               <Icon name="chevron-left" size={16} color={theme.textAccent} />
             </Pressable>
-            <Text className="text-[15px] font-extrabold text-slate-800">
+            <Header className="text-[15px] font-extrabold text-slate-800">
               {MONTHS[viewM]} {viewY}
-            </Text>
+            </Header>
             <Pressable
               onPress={() => go(1)}
               accessibilityRole="button"
@@ -150,7 +151,7 @@ export function SpecificDatesModal({
                           : undefined,
                     }}
                   >
-                    <Text
+                    <Header
                       style={
                         selected.has(k)
                           ? { color: theme.onPrimary }
@@ -161,7 +162,7 @@ export function SpecificDatesModal({
                       className={`text-[13px] font-bold ${selected.has(k) || k === todayK ? '' : 'text-slate-600'}`}
                     >
                       {Number(k.slice(-2))}
-                    </Text>
+                    </Header>
                   </Pressable>
                 </View>
               ),

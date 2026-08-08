@@ -9,10 +9,9 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
+import { FONT_HEADER, Header, Text, TextInput } from '@/components/text';
 import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';
@@ -94,9 +93,9 @@ export function TemplateSheet({
               <View className="w-10 h-1 rounded-full" style={{ backgroundColor: theme.border }} />
             </View>
             <View className="flex-row items-center justify-between mt-3 mb-4">
-              <Text className="text-[17px] font-extrabold text-slate-800">
+              <Header className="text-[17px] font-extrabold text-slate-800">
                 {tpl ? 'Edit template' : 'New template'}
-              </Text>
+              </Header>
               <Pressable
                 onPress={onClose}
                 accessibilityRole="button"
@@ -121,12 +120,12 @@ export function TemplateSheet({
               />
               <View className="h-px" style={{ backgroundColor: hexA(theme.border, 0.3) }} />
 
-              <Text
-                className="text-[10px] font-extrabold uppercase tracking-widest mt-5 mb-2"
+                <Header
+                  className="text-[10px] font-extrabold uppercase tracking-widest mt-5 mb-2"
                 style={{ color: theme.textSoft }}
               >
                 Icon
-              </Text>
+              </Header>
               <View className="flex-row flex-wrap gap-1.5">
                 {TEMPLATE_EMOJIS.map((e) => (
                   <Pressable
@@ -147,12 +146,12 @@ export function TemplateSheet({
               <CategoryPicker value={cat} onChange={setCat} />
               <View className="h-px" style={{ backgroundColor: hexA(theme.border, 0.3) }} />
 
-              <Text
-                className="text-[10px] font-extrabold uppercase tracking-widest mt-5 mb-2"
+                <Header
+                  className="text-[10px] font-extrabold uppercase tracking-widest mt-5 mb-2"
                 style={{ color: theme.textSoft }}
               >
                 Priority
-              </Text>
+              </Header>
               <View className="flex-row flex-wrap gap-2">
                 {PRIORITIES.map((id) => {
                   const on = priority === id;
@@ -178,12 +177,12 @@ export function TemplateSheet({
               </View>
 
               <View className="flex-row items-center mt-4">
-                <Text
-                  className="text-[10px] font-extrabold uppercase tracking-widest"
+                  <Header
+                    className="text-[10px] font-extrabold uppercase tracking-widest"
                   style={{ color: theme.textSoft }}
                 >
                   Time · optional
-                </Text>
+                </Header>
                 <TextInput
                   value={time}
                   onChangeText={(t) => setTime(t.replace(/[^\d:]/g, '').slice(0, 5))}
@@ -192,7 +191,7 @@ export function TemplateSheet({
                   keyboardType="numbers-and-punctuation"
                   maxLength={5}
                   className="ml-auto text-xs font-bold p-0 w-16 text-right"
-                  style={{ color: theme.textAccent }}
+                  style={{ color: theme.textAccent, fontFamily: FONT_HEADER }}
                 />
               </View>
 

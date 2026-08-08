@@ -4,15 +4,16 @@
  * switches between the checkable task list and the day timeline. The template
  * apply/editor sheets are screen-local state.
  */
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Header, Text } from '@/components/text';
 import { useMemo, useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { longWeekday, MONTHS } from '@/utils/date';
 import { type TaskTemplate } from '@/utils/events';
 import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 import { Icon, type IconName } from '@/components/icon';
 import { TemplatesStrip } from '@/components/templates-strip';
-import { HomeEmptyState } from '@/components/home-empty-state';
 import { TemplateSheet } from '@/components/template-sheet';
 import { TemplateApplySheet } from '@/components/template-apply-sheet';
 import { WeekStrip } from './week-strip';
@@ -20,7 +21,7 @@ import { TaskList } from './task-list';
 import { DaySchedule } from './day-schedule';
 
 export function HomeScreen() {
-  const { selected, selectedK, todayK, monthEvents, toggleTask, showToast, categories, taskCount, theme } =
+  const { selected, selectedK, todayK, monthEvents, toggleTask, showToast, categories, theme } =
     useAppState();
 
   const [applyFor, setApplyFor] = useState<TaskTemplate | null>(null);
@@ -51,8 +52,6 @@ export function HomeScreen() {
   );
 
   const active = filters.find((f) => f.id === filter) ?? filters[0];
-  /** Fresh user: no tasks at all → show the empty-state illustration instead of the sections. */
-  const isEmpty = taskCount === 0;
 
   const handleToggle = (id: string) => {
     const base = id.split('#')[0]; // recurring copies carry a `#<date-key>` suffix
@@ -66,29 +65,33 @@ export function HomeScreen() {
     <View className="flex-1">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="px-4 pb-[150px]">
         {/* Month label above the week bar — follows the selected day. */}
-        <Text className="text-center text-[17px] font-extrabold text-slate-800 mt-4 mb-2">
+        <Header className="text-center text-[17px] font-extrabold text-slate-800 mt-4 mb-2">
           {MONTHS[selected.getMonth()]} {selected.getFullYear()}
-        </Text>
+        </Header>
 
         <WeekStrip />
 
         {/* Today header — title with compact filter + view toggle on one row. */}
         <View className="relative z-30 mt-4 mb-3">
           <View className="flex-row items-center justify-between">
-            <Text className="text-[26px] font-extrabold text-slate-800">
+            <Header className="text-[26px] font-extrabold text-slate-800">
               {selectedK === todayK ? 'Today' : longWeekday(selected)}
-            </Text>
+            </Header>
             <View className="flex-row items-center gap-1.5">
               <Pressable
                 onPress={() => setFilterOpen((v) => !v)}
                 accessibilityRole="button"
                 accessibilityLabel="Filter tasks"
                 className="h-8 px-2 flex-row items-center gap-1 rounded-full active:opacity-70"
+                style={{ backgroundColor: hexA(theme.card, 0.85) }}
               >
-                <Icon name={active.icon} size={13} color={theme.textAccent} strokeWidth={2.4} />
-                <Icon name="chevron-down" size={10} color={theme.textSoft} strokeWidth={3} />
+                <Icon name={active.icon} size={13} color={C.slate800} strokeWidth={2.4} />
+                <Icon name="chevron-down" size={10} color={C.slate800} strokeWidth={3} />
               </Pressable>
-              <View className="flex-row p-0.5">
+              <View
+                className="flex-row p-0.5 rounded-full"
+                style={{ backgroundColor: hexA(theme.card, 0.85) }}
+              >
                 {(['list', 'schedule'] as const).map((m) => (
                   <Pressable
                     key={m}
@@ -102,7 +105,7 @@ export function HomeScreen() {
                     <Icon
                       name={m === 'list' ? 'list' : 'clock'}
                       size={13}
-                      color={view === m ? theme.onPrimary : C.slate400}
+                      color={view === m ? theme.onPrimary : C.slate600}
                       strokeWidth={2.4}
                     />
                   </Pressable>
@@ -110,9 +113,9 @@ export function HomeScreen() {
               </View>
             </View>
           </View>
-          <Text className="text-[13px] font-semibold text-slate-400">
+          <Header className="text-[13px] font-semibold text-slate-400">
             {MONTHS[selected.getMonth()]} {selected.getDate()}, {selected.getFullYear()}
-          </Text>
+          </Header>
 
           {filterOpen && (
             <>
@@ -168,18 +171,12 @@ export function HomeScreen() {
           )}
         </View>
 
-        {isEmpty ? (
-          <HomeEmptyState />
-        ) : (
-          <>
-            <TemplatesStrip onApply={setApplyFor} onNew={openNew} />
+        <TemplatesStrip onApply={setApplyFor} onNew={openNew} />
 
-            {view === 'list' ? (
-              <TaskList filter={filter} onToggle={handleToggle} />
-            ) : (
-              <DaySchedule filter={filter} />
-            )}
-          </>
+        {view === 'list' ? (
+          <TaskList filter={filter} onToggle={handleToggle} />
+        ) : (
+          <DaySchedule filter={filter} />
         )}
       </ScrollView>
 

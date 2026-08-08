@@ -3,7 +3,8 @@
  * gradient circle; the first tile (the name's initial) is the fallback that
  * shows whenever no emoji is chosen. Cancel / OK commit the draft avatar.
  */
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Header, Text } from '@/components/text';
 import { useEffect, useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
@@ -51,7 +52,7 @@ export function AvatarPickerModal({
           className="w-full max-w-sm rounded-3xl border shadow-sm px-5 py-4"
           style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.6) }}
         >
-          <Text className="text-[17px] font-extrabold text-slate-800 text-center mb-3">Pick an avatar</Text>
+          <Header className="text-[17px] font-extrabold text-slate-800 text-center mb-3">Pick an avatar</Header>
 
           <View className="flex-row flex-wrap justify-center gap-3">
             {AVATAR_OPTIONS.map((a) => {

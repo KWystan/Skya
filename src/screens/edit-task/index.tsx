@@ -4,9 +4,10 @@
  * functions, flat form rows, and a single gradient save in the footer.
  * Replaces the old bottom-sheet edit flow — the TaskSheet modal is now add-only.
  */
-import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
-import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { Pressable, ScrollView, Switch, View } from 'react-native';
+import { Header, Text, TextInput } from '@/components/text';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';
 import { keyOf, longWeekday, MONTHS, parseKey } from '@/utils/date';
@@ -37,26 +38,34 @@ function Divider() {
 }
 
 export function EditTaskScreen() {
-  const { editingTask, closeSheet } = useAppState();
+  const { tasks, closeSheet } = useAppState();
   const router = useRouter();
+  const { id } = useLocalSearchParams<{ id?: string }>();
   const [hadTask, setHadTask] = useState(false);
 
+  // The target task comes from the ROUTE PARAM (`/edit-task?id=…`), resolved
+  // against live state — no cross-tick shared-state race on mount. Falling
+  // back to nothing when the param is missing (deep link / stale mount).
+  const task = useMemo(() => {
+    if (typeof id !== 'string') return null;
+    return tasks.find((t) => t.id === id) ?? null;
+  }, [id, tasks]);
+
   useEffect(() => {
-    if (editingTask) setHadTask(true);
-  }, [editingTask]);
-  // Landing on this route without a task in state (deep link / stale mount)
-  // → back home.
+    if (task) setHadTask(true);
+  }, [task]);
+  // Landing on this route without a task (deep link / stale mount) → back home.
   useEffect(() => {
-    if (!editingTask && !hadTask) router.replace('/');
-  }, [editingTask, hadTask, router]);
+    if (!task && !hadTask) router.replace('/');
+  }, [task, hadTask, router]);
   // Leaving the route (save, delete, or system/hardware back) clears the
   // in-flight edit target so a later remount can't surface a phantom task.
   // closeSheet is idempotent — safe alongside the explicit calls below.
   useEffect(() => () => closeSheet(), [closeSheet]);
 
-  if (!editingTask) return null;
+  if (!task) return null;
 
-  return <EditForm task={editingTask} />;
+  return <EditForm task={task} />;
 }
 
 function EditForm({ task }: { task: Task }) {
@@ -74,7 +83,7 @@ function EditForm({ task }: { task: Task }) {
   const [duration, setDuration] = useState(task.duration ?? DEFAULT_DURATION);
   const [repeat, setRepeat] = useState<RepeatRule>(task.repeat ?? NO_REPEAT);
   // Local mirror of done so the header check stays live after a toggle (the
-  // provider's editingTask object doesn't re-render from toggleTask).
+  // provider's task object doesn't re-render from toggleTask).
   const [done, setDone] = useState(task.done);
   const [showStart, setShowStart] = useState(false);
   const [showTime, setShowTime] = useState(false);
@@ -136,9 +145,10 @@ function EditForm({ task }: { task: Task }) {
   };
 
   return (
-    <View className="flex-1">
-      {/* Header: back, title + date, quick actions (done / duplicate / delete) */}
-      <View className="flex-row items-center px-4 pt-3 pb-2">
+    <View className="flex-1" style={{ backgroundColor: theme.card }}>
+      {/* Header: back, title + date, quick actions (done / duplicate / delete)
+          — flat on the full card background, like the add-task sheet. */}
+      <View className="flex-row items-center px-4 pt-2 pb-2">
         <Pressable
           onPress={() => router.back()}
           className="w-9 h-9 items-center justify-center active:opacity-70"
@@ -148,10 +158,10 @@ function EditForm({ task }: { task: Task }) {
           <Icon name="chevron-left" size={24} color={C.slate700} strokeWidth={2.6} />
         </Pressable>
         <View className="flex-1 min-w-0 px-2">
-          <Text className="text-[18px] font-extrabold text-slate-800" numberOfLines={1}>
+          <Header className="text-[18px] font-extrabold text-slate-800" numberOfLines={1}>
             Edit task
-          </Text>
-          <Text className="text-xs font-semibold text-slate-400">{formatDateLabel(keyOf(start))}</Text>
+          </Header>
+          <Header className="text-xs font-semibold text-slate-400">{formatDateLabel(keyOf(start))}</Header>
         </View>
         <Pressable
           onPress={handleToggleDone}
@@ -192,7 +202,7 @@ function EditForm({ task }: { task: Task }) {
           maxLength={120}
           returnKeyType="done"
           accessibilityLabel="Task title"
-          className="text-[17px] font-bold text-slate-800 px-1 py-3.5"
+            className="text-[17px] font-bold text-slate-800 px-1 py-6"
         />
         <Divider />
 
@@ -201,10 +211,10 @@ function EditForm({ task }: { task: Task }) {
         <Divider />
 
         {/* ── When ── */}
-        <Text
+        <Header
           className="text-[10px] font-extrabold uppercase tracking-widest mt-5 mb-2"
           style={{ color: theme.textSoft }}
-        >When</Text>
+        >When</Header>
         <Pressable
           onPress={() => setShowStart(true)}
           accessibilityRole="button"
@@ -252,22 +262,18 @@ function EditForm({ task }: { task: Task }) {
             <Icon name="clock" size={17} color={C.slate400} />
           </View>
           <Text className="flex-1 text-[15px] font-medium text-slate-800">Time</Text>
-          <Text
+          <Header
             style={time ? { color: theme.textAccent } : undefined}
             className={`text-[13px] font-bold ${time ? '' : 'text-slate-400'}`}
           >
             {time ?? 'Set'}
-          </Text>
+          </Header>
           <Icon name="chevron-right" size={15} color={C.slate300} />
         </Pressable>
 
-        {time && (
-          <>
-            <Divider />
-            {/* Duration — only meaningful once a start time exists. */}
-            <DurationInput value={duration} onChange={setDuration} />
-          </>
-        )}
+        <Divider />
+        {/* Duration — always available, time or not. */}
+        <DurationInput value={duration} onChange={setDuration} />
 
         <Divider />
         {/* Repeat */}
@@ -294,12 +300,12 @@ function EditForm({ task }: { task: Task }) {
         <Divider />
         {/* Priority */}
         <View className="py-3">
-          <Text
-            className="text-[10px] font-extrabold uppercase tracking-widest mb-2"
+            <Header
+              className="text-[10px] font-extrabold uppercase tracking-widest mb-2"
             style={{ color: theme.textSoft }}
           >
             Priority
-          </Text>
+          </Header>
           <View className="flex-row flex-wrap gap-2">
             {PRIORITIES.map((id) => {
               const on = priority === id;

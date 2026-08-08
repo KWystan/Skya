@@ -1,132 +1,104 @@
 /**
- * Duration selector for the add-task sheet and edit-task page: preset chips
- * (15m/30m/1h/1.5h/2h), a −/+ stepper, and a directly editable value — tap the
- * readout to type any specific duration as minutes (`90`) or `h:mm` (`1:30`).
- * The caller renders it only when a time is set, so a bare task never shows a
- * meaningless duration row.
+ * Duration row for the add-task sheet and edit-task page, styled like the
+ * other form rows (icon + label on the left, the value on the right): two
+ * compact inputs — hours and minutes — with a colon between, like a digital
+ * time readout. Values commit on blur/enter and clamp to the valid range.
  */
-import { Pressable, Text, TextInput, View } from 'react-native';
-import { useState } from 'react';
-import {
-  clampDuration,
-  DURATION_PRESETS,
-  DURATION_STEP,
-  durationChipLabel,
-  durationLabel,
-} from '@/utils/events';
+import { View } from 'react-native';
+import { Header, Text, TextInput } from '@/components/text';
+import { useEffect, useState } from 'react';
+import { clampDuration } from '@/utils/events';
 import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
 import { Icon } from './icon';
 
-/** Parse a typed duration: plain number = minutes, `h:mm` = hours:minutes. */
-const parseDuration = (text: string): number | null => {
-  const t = text.trim();
-  if (!t) return null;
-  if (t.includes(':')) {
-    const [h, m] = t.split(':').map(Number);
-    if (Number.isFinite(h) && Number.isFinite(m) && h >= 0 && m >= 0) return h * 60 + m;
-    return null;
-  }
-  const n = Number(t);
-  return Number.isFinite(n) ? n : null;
-};
+/** Minutes → whole hours / remaining minutes. */
+const splitHM = (min: number): { h: number; m: number } => ({ h: Math.floor(min / 60), m: min % 60 });
 
 export function DurationInput({ value, onChange }: { value: number; onChange: (min: number) => void }) {
   const { theme } = useAppState();
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [hDraft, setHDraft] = useState(String(splitHM(value).h));
+  const [mDraft, setMDraft] = useState(String(splitHM(value).m));
 
-  const startEditing = () => {
-    setDraft(String(value));
-    setEditing(true);
-  };
-  const commitDraft = () => {
-    const parsed = parseDuration(draft);
-    if (parsed !== null) onChange(clampDuration(Math.round(parsed)));
-    setEditing(false);
-  };
-  /** Step from the committed value, or from an in-flight typed draft. */
-  const step = (dir: number) => {
-    const base = editing ? (parseDuration(draft) ?? value) : value;
-    onChange(clampDuration(Math.round(base) + dir * DURATION_STEP));
-    setEditing(false);
+  // Keep the drafts in sync when the committed value changes from outside.
+  useEffect(() => {
+    const { h, m } = splitHM(value);
+    setHDraft(String(h));
+    setMDraft(String(m));
+  }, [value]);
+
+  const commit = () => {
+    const h = Number(hDraft.trim());
+    const m = Number(mDraft.trim());
+    const validH = Number.isFinite(h) && h >= 0 && h <= 24;
+    const validM = Number.isFinite(m) && m >= 0 && m < 60;
+    if (!validH || !validM) {
+      // Invalid input → restore the committed value.
+      const { h: ch, m: cm } = splitHM(value);
+      setHDraft(String(ch));
+      setMDraft(String(cm));
+      return;
+    }
+    const total = h * 60 + m;
+    // Duration is optional: 0 is valid; anything else clamps to the range.
+    onChange(total === 0 ? 0 : clampDuration(total));
+    const { h: nh, m: nm } = splitHM(total);
+    setHDraft(String(nh));
+    setMDraft(String(nm));
   };
 
   return (
-    <View className="py-3">
-      <Text
-        className="text-[10px] font-extrabold uppercase tracking-widest mb-2"
-        style={{ color: theme.textSoft }}
-      >Duration</Text>
-      <View className="flex-row items-center gap-3">
-        <View className="flex-1 flex-row flex-wrap gap-2">
-          {DURATION_PRESETS.map((d) => {
-            const on = value === d;
-            return (
-              <Pressable
-                key={d}
-                onPress={() => onChange(d)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                className="px-3 py-1.5 rounded-full"
-                style={{ backgroundColor: on ? theme.primary : theme.surface }}
-              >
-                <Text
-                  style={on ? { color: theme.onPrimary } : undefined}
-                  className={`text-[13px] font-bold ${on ? '' : 'text-slate-500'}`}
-                >
-                  {durationChipLabel(d)}
-                </Text>
-              </Pressable>
-            );
-          })}
+    <View className="flex-row items-center gap-3 py-3">
+      <View className="w-7 items-center justify-center">
+        <Icon name="layers" size={17} color={C.slate400} />
+      </View>
+      <Text className="flex-1 text-[15px] font-medium text-slate-800">Duration</Text>
+
+      <View className="flex-row items-end gap-1.5 pr-2">
+        {/* Hours */}
+        <View className="items-center">
+          <TextInput
+            value={hDraft}
+            onChangeText={setHDraft}
+            onBlur={commit}
+            onSubmitEditing={commit}
+            keyboardType="number-pad"
+            maxLength={2}
+            returnKeyType="done"
+            accessibilityLabel="Duration hours"
+            placeholder="0"
+            placeholderTextColor={C.slate400}
+            selectTextOnFocus
+            className="min-w-[52px] rounded-xl px-2 py-2 text-center text-[15px] font-bold text-slate-800"
+            style={{ backgroundColor: theme.surface }}
+          />
+          <Header className="text-[9px] font-extrabold uppercase tracking-widest text-slate-400 mt-1">
+            hrs
+          </Header>
         </View>
-        <View className="flex-row items-center gap-1 border rounded-full px-1" style={{ borderColor: theme.border }}>
-          <Pressable
-            onPress={() => step(-1)}
-            accessibilityRole="button"
-            accessibilityLabel="Decrease duration"
-            className="w-8 h-8 items-center justify-center active:opacity-70"
-          >
-            <Icon name="minus" size={14} color={C.slate600} strokeWidth={3} />
-          </Pressable>
-          {editing ? (
-            <TextInput
-              value={draft}
-              onChangeText={setDraft}
-              onBlur={commitDraft}
-              onSubmitEditing={commitDraft}
-              autoFocus
-              selectTextOnFocus
-              keyboardType="numbers-and-punctuation"
-              maxLength={5}
-              accessibilityLabel="Duration in minutes or hours:minutes"
-              className="text-[12px] font-extrabold text-slate-800 min-w-[44px] text-center py-1"
-            />
-          ) : (
-            <Pressable
-              onPress={startEditing}
-              accessibilityRole="button"
-              accessibilityLabel={`Edit duration, currently ${durationLabel(value)}`}
-              className="flex-row items-center gap-0.5 active:opacity-70"
-            >
-              <Text
-                className="text-[12px] font-extrabold text-slate-800 min-w-[38px] text-center"
-                accessibilityLiveRegion="polite"
-              >
-                {durationLabel(value)}
-              </Text>
-              <Icon name="edit" size={11} color={C.slate400} strokeWidth={2.4} />
-            </Pressable>
-          )}
-          <Pressable
-            onPress={() => step(1)}
-            accessibilityRole="button"
-            accessibilityLabel="Increase duration"
-            className="w-8 h-8 items-center justify-center active:opacity-70"
-          >
-            <Icon name="plus" size={14} color={C.slate600} strokeWidth={3} />
-          </Pressable>
+
+        <Header className="text-[16px] font-bold text-slate-400 pb-5">:</Header>
+
+        {/* Minutes */}
+        <View className="items-center">
+          <TextInput
+            value={mDraft}
+            onChangeText={setMDraft}
+            onBlur={commit}
+            onSubmitEditing={commit}
+            keyboardType="number-pad"
+            maxLength={2}
+            returnKeyType="done"
+            accessibilityLabel="Duration minutes"
+            placeholder="00"
+            placeholderTextColor={C.slate400}
+            selectTextOnFocus
+            className="min-w-[52px] rounded-xl px-2 py-2 text-center text-[15px] font-bold text-slate-800"
+            style={{ backgroundColor: theme.surface }}
+          />
+          <Header className="text-[9px] font-extrabold uppercase tracking-widest text-slate-400 mt-1">
+            min
+          </Header>
         </View>
       </View>
     </View>

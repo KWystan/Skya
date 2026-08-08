@@ -2,7 +2,8 @@
  * Global toast. Fades/slides in when a message is set, keeps the last message
  * visible while fading out, and sits just above the bottom nav.
  */
-import { Animated, Text, View } from 'react-native';
+import { Animated, View } from 'react-native';
+import { Text } from '@/components/text';
 import { useEffect, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';

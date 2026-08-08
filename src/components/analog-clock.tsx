@@ -9,6 +9,7 @@ import { View } from 'react-native';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
+import { FONT_HEADER } from '@/components/text';
 
 const SIZE = 260;
 const CX = SIZE / 2;
@@ -126,6 +127,7 @@ export function AnalogClock({
               fill={C.slate500}
               fontSize={13}
               fontWeight="700"
+              fontFamily={FONT_HEADER}
             >
               {label}
             </SvgText>

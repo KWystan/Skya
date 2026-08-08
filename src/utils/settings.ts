@@ -1,5 +1,5 @@
 /**
- * Profile & settings domain: account identity (name / avatar / status) and
+ * Profile & settings domain: account identity (name / avatar) and
  * notification preferences. All state lives in the AppState singleton and
  * persists to the local SQLite DB via @/utils/db (see use-app-state).
  */
@@ -13,8 +13,6 @@ export interface ProfileSettings {
   name: string;
   /** Avatar emoji; empty string falls back to the name's initial. */
   avatar: string;
-  /** Status badge text shown in the calendar header; empty = hidden. */
-  status: string;
 }
 
 /**
@@ -23,18 +21,6 @@ export interface ProfileSettings {
  */
 export const AVATAR_OPTIONS = [
   '', '🧑🚀', '🦊', '🐼', '🦋', '🌟', '🌈', '🍀', '⚡', '🎧', '🌻', '🐱', '🍄',
-] as const;
-
-/**
- * Status options for the calendar-header badge. `id` is stored verbatim in
- * `profile.status`; the empty id hides the badge. `dot` tints the badge bullet.
- */
-export const STATUS_OPTIONS = [
-  { id: '', label: 'None — hide badge', dot: 'bg-slate-300' },
-  { id: 'Available', label: 'Available', dot: 'bg-emerald-400' },
-  { id: 'Focusing', label: 'Focusing', dot: 'bg-emerald-400' },
-  { id: 'Busy', label: 'Busy', dot: 'bg-emerald-400' },
-  { id: 'Away', label: 'Away', dot: 'bg-amber-500' },
 ] as const;
 
 /* ── Notifications ────────────────────────────────────────────────────────── */
@@ -63,6 +49,8 @@ export interface NotificationPrefs {
   quietHours: QuietHours;
   /** Reminder lead-time chip id. */
   leadTime: LeadTime;
+  /** `"HH:MM"` 24h time the daily digest fires. */
+  digestTime: string;
 }
 
 /* ── Defaults ─────────────────────────────────────────────────────────────── */
@@ -70,7 +58,6 @@ export interface NotificationPrefs {
 export const DEFAULT_PROFILE: ProfileSettings = {
   name: 'Maya Skye',
   avatar: '',
-  status: '',
 };
 
 export const DEFAULT_NOTIFICATIONS: NotificationPrefs = {
@@ -79,7 +66,17 @@ export const DEFAULT_NOTIFICATIONS: NotificationPrefs = {
   noteNudges: true,
   quietHours: { enabled: false, start: '22:00', end: '07:00' },
   leadTime: '30m',
+  digestTime: '08:00',
 };
+
+/* ── Cloud sync metadata ─────────────────────────────────────────────────── */
+
+export interface SyncMeta {
+  /** Epoch ms of the last successful cloud write/read; null = never synced. */
+  syncedAt: number | null;
+}
+
+export const DEFAULT_SYNC: SyncMeta = { syncedAt: null };
 
 /** Default theme id — the Sky palette is the app's default look. */
 export const DEFAULT_THEME: ThemeId = 'sky';

@@ -4,13 +4,15 @@
  * it. Task bars were removed (crowded on busy months); the dots + Home/Task
  * list carry the detail.
  */
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/text';
 import { useMemo, type ReactNode } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { addDays, daysInMonth, DOW, keyOf, mondayOf } from '@/utils/date';
+import { DayCell } from './day-cell';
 
-export function CalendarGrid() {
-  const { viewY, viewM, selectedK, todayK, dotsFor, selectDate, catStyle } = useAppState();
+export function CalendarGrid({ filter = 'all' }: { filter?: string }) {
+  const { viewY, viewM, selectDate } = useAppState();
 
   const weeks = useMemo(() => {
     const dim = daysInMonth(viewY, viewM);
@@ -25,45 +27,21 @@ export function CalendarGrid() {
         <View key={w} className="flex-row h-[46px]">
           {Array.from({ length: 7 }, (_, i) => {
             const d = addDays(ws, i);
-            const k = keyOf(d);
-            const inMonth = d.getMonth() === viewM;
-            const sel = k === selectedK;
-            const today = k === todayK;
-            const dots = inMonth ? dotsFor(k).slice(0, 3) : [];
             return (
-              <Pressable
-                key={k}
-                onPress={() => selectDate(k)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: sel }}
-                className="flex-1 flex-col items-center pt-1 rounded-xl"
-              >
-                <View
-                  className={`w-10 h-10 items-center justify-center rounded-full ${
-                    sel ? 'bg-black/10' : today ? 'bg-black/5' : ''
-                  }`}
-                >
-                  <Text
-                    className={`text-[13px] ${
-                      sel ? 'font-bold text-neutral-900' : inMonth ? 'text-neutral-400' : 'text-neutral-300'
-                    }`}
-                  >
-                    {d.getDate()}
-                  </Text>
-                </View>
-                <View className="flex-row gap-0.5 h-[5px] mt-[3px]">
-                  {dots.map((ev) => (
-                    <View key={ev.id} className={`w-1.5 h-1.5 rounded-full ${catStyle(ev.cat).dot}`} />
-                  ))}
-                </View>
-              </Pressable>
+              <DayCell
+                key={keyOf(d)}
+                date={d}
+                inMonth={d.getMonth() === viewM}
+                filter={filter}
+                onPress={selectDate}
+              />
             );
           })}
         </View>
       );
     }
     return out;
-  }, [viewY, viewM, selectedK, todayK, dotsFor, catStyle]);
+  }, [viewY, viewM, filter, selectDate]);
 
   return (
     <View>
@@ -71,7 +49,7 @@ export function CalendarGrid() {
         {DOW.map((d) => (
           <Text
             key={d}
-            className="flex-1 text-center text-[10px] font-extrabold uppercase tracking-widest text-neutral-400"
+            className="flex-1 text-center text-[10px] font-extrabold uppercase tracking-widest text-neutral-600"
           >
             {d}
           </Text>

@@ -3,7 +3,8 @@
  * templates. Tapping a template opens the apply sheet; the trailing ＋ chip
  * opens the create sheet.
  */
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/text';
 import { useAppState } from '@/hooks/use-app-state';
 import { type TaskTemplate } from '@/utils/events';
 import { C } from '@/utils/colors';

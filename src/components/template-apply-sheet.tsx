@@ -3,7 +3,8 @@
  * real — one specific day (→ a task) or a repeating pattern (→ a recurring
  * entry). Also hosts Edit + Delete for the template itself.
  */
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Header, Text } from '@/components/text';
 import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';
@@ -83,7 +84,7 @@ export function TemplateApplySheet({
             <View className="w-10 h-1 rounded-full" style={{ backgroundColor: theme.border }} />
           </View>
           <View className="flex-row items-center justify-between mt-3 mb-4">
-            <Text className="text-[17px] font-extrabold text-slate-800">Apply template</Text>
+            <Header className="text-[17px] font-extrabold text-slate-800">Apply template</Header>
             <Pressable
               onPress={onClose}
               accessibilityRole="button"
@@ -122,19 +123,19 @@ export function TemplateApplySheet({
                   {tpl.time ? (
                     <View className="flex-row items-center gap-0.5">
                       <Icon name="clock" size={10} color={C.slate400} strokeWidth={2.4} />
-                      <Text className="text-[10px] font-extrabold text-slate-400">{tpl.time}</Text>
+                      <Header className="text-[10px] font-extrabold text-slate-400">{tpl.time}</Header>
                     </View>
                   ) : null}
                 </View>
               </View>
             </View>
 
-            <Text
-              className="text-[10px] font-extrabold uppercase tracking-widest mt-5 mb-2"
+              <Header
+                className="text-[10px] font-extrabold uppercase tracking-widest mt-5 mb-2"
               style={{ color: theme.textSoft }}
             >
               Apply to
-            </Text>
+            </Header>
             <View className="flex-row flex-wrap gap-2">
               {TARGETS.map((t) => {
                 const on = target === t.id;

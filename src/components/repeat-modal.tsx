@@ -4,7 +4,8 @@
  * Selected dates opens a multi-select date grid; every other option commits a
  * rule immediately.
  */
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Header, Text } from '@/components/text';
 import { useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
@@ -55,7 +56,7 @@ export function RepeatModal({
           className="w-full max-w-sm rounded-3xl border shadow-sm px-5 py-4"
           style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.6) }}
         >
-          <Text className="text-[17px] font-extrabold text-slate-800 text-center mb-1">Repeat</Text>
+          <Header className="text-[17px] font-extrabold text-slate-800 text-center mb-1">Repeat</Header>
           {value.freq !== 'none' && (
             <Text className="text-[12px] font-bold text-center mb-2" style={{ color: theme.textSoft }}>
               {repeatLabelRule(value)}

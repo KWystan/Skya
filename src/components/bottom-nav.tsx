@@ -3,12 +3,14 @@
  * screens; the raised ＋ opens the add-task modal; Alerts is a prototype
  * placeholder that surfaces a toast.
  */
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
+import { useMemo } from 'react';
 import { usePathname, useRootNavigationState, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';
+import { computeAlerts } from '@/utils/alerts';
 import { C } from '@/utils/colors';
-import { hexA } from '@/utils/theme';
 import { Gradient } from './gradient';
 import { Icon, type IconName } from './icon';
 
@@ -29,12 +31,22 @@ export function BottomNav() {
 }
 
 function BottomNavContent() {
-  const { showToast, openSheet, theme } = useAppState();
+  const { openSheet, theme, tasks, notes, notifications } = useAppState();
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
 
-  if (pathname === '/edit-task') return null;
+  // Red dot when today still has alerts to fire. NOTE: every hook must run on
+  // every render — this memo lives BEFORE the edit-task early return, or the
+  // hook count would drop when navigating there ("Rendered fewer hooks…").
+  const hasUpcoming = useMemo(() => {
+    if (pathname === '/edit-task') return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return computeAlerts(tasks, notes, notifications, today, 1).length > 0;
+  }, [tasks, notes, notifications, pathname]);
+
+  if (pathname === '/edit-task' || pathname === '/privacy' || pathname === '/terms' || pathname === '/login') return null;
 
   return (
     <View
@@ -43,8 +55,8 @@ function BottomNavContent() {
       style={{ bottom: 12 + insets.bottom }}
     >
       <View
-        className="w-[92%] max-w-[400px] rounded-[30px] shadow-xl border h-[72px] flex-row items-center justify-around px-3"
-        style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.4) }}
+        className="w-[92%] max-w-[400px] rounded-[30px] h-[72px] flex-row items-center justify-around px-3"
+        style={{ backgroundColor: theme.card }}
       >
         <NavSlot
           active={pathname === '/'}
@@ -69,7 +81,6 @@ function BottomNavContent() {
             shadowOpacity: 0.4,
             shadowRadius: 12,
             shadowOffset: { width: 0, height: 6 },
-            elevation: 8,
           }}
         >
           <Gradient
@@ -77,15 +88,16 @@ function BottomNavContent() {
             className="w-full h-full rounded-full items-center justify-center border-4 overflow-hidden"
             style={{ borderColor: theme.surface }}
           >
-            <Icon name="plus" size={26} color={theme.onPrimary} strokeWidth={2.6} />
+            <Icon name="plus" size={26} color={C.white} strokeWidth={2.6} />
           </Gradient>
         </Pressable>
 
         <NavSlot
-          active={false}
-          onPress={() => showToast('All clear — no notifications ☁️')}
+          active={pathname === '/alerts'}
+          onPress={() => router.push('/alerts')}
           name="bell"
           label="Alerts"
+          badge={hasUpcoming}
         />
         <NavSlot
           active={pathname === '/profile'}
@@ -103,11 +115,13 @@ function NavSlot({
   onPress,
   name,
   label,
+  badge,
 }: {
   active: boolean;
   onPress(): void;
   name: IconName;
   label: string;
+  badge?: boolean;
 }) {
   const { theme } = useAppState();
   return (
@@ -118,10 +132,15 @@ function NavSlot({
       accessibilityState={{ selected: active }}
       className="flex-1 items-center justify-center gap-0.5 py-1 active:scale-90"
     >
-      <Icon name={name} size={22} color={active ? theme.primary : C.slate400} filled />
+      <View className="relative">
+        <Icon name={name} size={22} color={active ? theme.primary : C.slate400} filled />
+        {badge && (
+          <View className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500 border border-white" />
+        )}
+      </View>
       <Text
         style={active ? { color: theme.textSoft } : undefined}
-        className={`text-[10px] font-bold ${active ? '' : 'text-slate-400'}`}
+        className={`text-[12px] ${active ? '' : 'text-slate-400'}`}
       >
         {label}
       </Text>

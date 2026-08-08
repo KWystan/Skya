@@ -6,13 +6,21 @@
  */
 import '../../global.css';
 import { Stack } from 'expo-router';
+import { useFonts } from 'expo-font';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { View } from 'react-native';
+import { Image, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppStateProvider, useAppState } from '@/hooks/use-app-state';
+import { AuthProvider } from '@/hooks/use-auth';
+import { NotificationsSync } from '@/hooks/use-notifications';
+import { CloudSync } from '@/hooks/use-sync';
 import { BottomNav } from '@/components/bottom-nav';
 import { TaskSheet } from '@/components/task-sheet';
+import { TaskDetailModal } from '@/components/task-detail-modal';
 import { Toast } from '@/components/toast';
+import { FONT_HEADER } from '@/components/text';
+import { backgroundSource } from '@/utils/background-presets';
 
 /** Static size/position/opacity for the four decorative blobs (color is themed). */
 const BLOB_CLASSES = [
@@ -23,10 +31,24 @@ const BLOB_CLASSES = [
 ] as const;
 
 export default function RootLayout() {
+  // Load the app-wide typeface plus the alternative faces once at startup;
+  // the native splash stays up until the first frame so there's no
+  // system-font flash. FONT_HEADER & FONT_CONTENT (text.tsx) both point at
+  // LaughStock, so one registration covers headers and body text.
+  const [fontsLoaded] = useFonts({
+    [FONT_HEADER]: require('../../assets/fonts/laughstock.otf'),
+    RoundedRobin: require('../../assets/fonts/rounded-robin.solid.otf'),
+    MochiBoom: require('../../assets/fonts/mochi-boom-demo.regular.ttf'),
+    PlayfulSanta: require('../../assets/fonts/playful-santa.otf'),
+  });
+  if (!fontsLoaded) return null;
+
   return (
     <SafeAreaProvider>
       <AppStateProvider>
-        <ThemedCanvas />
+        <AuthProvider>
+          <ThemedCanvas />
+        </AuthProvider>
       </AppStateProvider>
     </SafeAreaProvider>
   );
@@ -37,19 +59,51 @@ export default function RootLayout() {
  * <AppStateProvider> (RootLayout's own body can't call useAppState), so the
  * themed background reaches every route edge-to-edge behind the transparent
  * Stack.
+ *
+ * A custom background photo (settings) replaces the flat color + blobs: the
+ * image fills the canvas with a light scrim on top so text and cards stay
+ * readable on any photo.
  */
 function ThemedCanvas() {
-  const { theme } = useAppState();
+  const { theme, background } = useAppState();
+  const scheme = useColorScheme();
+  const bgSource = backgroundSource(background);
   return (
     <View className="flex-1" style={{ backgroundColor: theme.bg }}>
-      <StatusBar style="dark" />
+      {/* Translucent status bar: the canvas (and any background photo) draws
+          full-bleed behind it; AppChrome pads content down by the inset. */}
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} translucent backgroundColor="transparent" />
 
-      {/* Organic blobs (soft pastels at low opacity, tinted per theme). */}
-      <View pointerEvents="none" className="absolute inset-0 -z-10">
-        {theme.blobs.map((color, i) => (
-          <View key={i} className={BLOB_CLASSES[i]} style={{ backgroundColor: color }} />
-        ))}
-      </View>
+      {bgSource ? (
+        <>
+          <View pointerEvents="none" className="absolute inset-0">
+            <Image source={bgSource} resizeMode="cover" className="w-full h-full" />
+          </View>
+          {/* Readability scrims — only at the top (status bar / headers) and
+              bottom (bottom nav); the center of the photo stays clear. */}
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(255,255,255,0.9)', 'rgba(255,255,255,0)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            className="absolute top-0 left-0 right-0 h-[140px]"
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.9)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            className="absolute bottom-0 left-0 right-0 h-[180px]"
+          />
+        </>
+      ) : (
+        /* Organic blobs (soft pastels at low opacity, tinted per theme). */
+        <View pointerEvents="none" className="absolute inset-0 -z-10">
+          {theme.blobs.map((color, i) => (
+            <View key={i} className={BLOB_CLASSES[i]} style={{ backgroundColor: color }} />
+          ))}
+        </View>
+      )}
 
       <AppChrome />
     </View>
@@ -74,6 +128,7 @@ function ThemedCanvas() {
  */
 function AppChrome() {
   const insets = useSafeAreaInsets();
+  const { detailTask, closeDetail } = useAppState();
   return (
     <View className="relative flex-1" style={{ paddingTop: insets.top }}>
       <View className="flex-1">
@@ -87,7 +142,10 @@ function AppChrome() {
       </View>
       <BottomNav />
       <TaskSheet />
+      <TaskDetailModal task={detailTask} onClose={closeDetail} />
       <Toast />
+      <NotificationsSync />
+      <CloudSync />
     </View>
   );
 }

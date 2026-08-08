@@ -2,7 +2,8 @@
  * Month-grid single-date picker (centered dialog). Prev/next month, a Today
  * shortcut and Cancel/OK commit the draft date as a `YYYY-MM-DD` key.
  */
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Header, Text } from '@/components/text';
 import { useEffect, useMemo, useState } from 'react';
 import { DOW, MONTHS, daysInMonth, keyOf, makeKey, parseKey } from '@/utils/date';
 import { useAppState } from '@/hooks/use-app-state';
@@ -78,7 +79,7 @@ export function DatePickerModal({
           className="w-full max-w-sm rounded-3xl border shadow-sm px-5 py-4"
           style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.6) }}
         >
-          <Text className="text-[17px] font-extrabold text-slate-800 text-center mb-2">Pick a date</Text>
+          <Header className="text-[17px] font-extrabold text-slate-800 text-center mb-2">Pick a date</Header>
 
           {/* Month header */}
           <View className="flex-row items-center justify-between">
@@ -91,9 +92,9 @@ export function DatePickerModal({
             >
               <Icon name="chevron-left" size={16} color={theme.textAccent} />
             </Pressable>
-            <Text className="text-[15px] font-extrabold text-slate-800">
+            <Header className="text-[15px] font-extrabold text-slate-800">
               {MONTHS[viewM]} {viewY}
-            </Text>
+            </Header>
             <Pressable
               onPress={() => go(1)}
               accessibilityRole="button"
@@ -131,7 +132,7 @@ export function DatePickerModal({
                         k === draft ? theme.primary : k === todayK ? theme.surface : undefined,
                     }}
                   >
-                    <Text
+                    <Header
                       style={
                         k === draft
                           ? { color: theme.onPrimary }
@@ -142,7 +143,7 @@ export function DatePickerModal({
                       className={`text-[13px] font-bold ${k === draft || k === todayK ? '' : 'text-slate-600'}`}
                     >
                       {Number(k.slice(-2))}
-                    </Text>
+                    </Header>
                   </Pressable>
                 </View>
               ),

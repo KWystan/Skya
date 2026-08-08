@@ -12,10 +12,9 @@ import {
   Pressable,
   ScrollView,
   Switch,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
+import { Header, Text, TextInput } from '@/components/text';
 import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';
@@ -96,7 +95,7 @@ export function TaskSheet() {
         <View className="flex-1" style={{ paddingTop: insets.top, backgroundColor: theme.card }}>
           {/* Header */}
           <View className="flex-row items-center justify-between px-4 pt-2 pb-2">
-            <Text className="text-[18px] font-extrabold text-slate-800">New task</Text>
+            <Header className="text-[18px] font-extrabold text-slate-800">New task</Header>
             <Pressable
               onPress={closeSheet}
               accessibilityRole="button"
@@ -120,7 +119,7 @@ export function TaskSheet() {
                 maxLength={120}
                 returnKeyType="done"
                 accessibilityLabel="Task title"
-                className="text-[17px] font-bold text-slate-800 px-1 py-3.5"
+                className="text-[17px] font-bold text-slate-800 px-1 py-6"
               />
               <Divider />
 
@@ -129,10 +128,10 @@ export function TaskSheet() {
               <Divider />
 
               {/* ── When ── */}
-              <Text
-                className="text-[10px] font-extrabold uppercase tracking-widest mt-5 mb-2"
+                <Header
+                  className="text-[10px] font-extrabold uppercase tracking-widest mt-5 mb-2"
                 style={{ color: theme.textSoft }}
-              >When</Text>
+              >When</Header>
               <Pressable
                 onPress={() => setShowStart(true)}
                 accessibilityRole="button"
@@ -189,13 +188,9 @@ export function TaskSheet() {
                 <Icon name="chevron-right" size={15} color={C.slate300} />
               </Pressable>
 
-              {time && (
-                <>
-                  <Divider />
-                  {/* Duration — only meaningful once a start time exists. */}
-                  <DurationInput value={duration} onChange={setDuration} />
-                </>
-              )}
+              <Divider />
+              {/* Duration — always available, time or not. */}
+              <DurationInput value={duration} onChange={setDuration} />
 
               <Divider />
               {/* Repeat */}
@@ -222,12 +217,12 @@ export function TaskSheet() {
               <Divider />
               {/* Priority */}
               <View className="py-3">
-                <Text
-                  className="text-[10px] font-extrabold uppercase tracking-widest mb-2"
+                  <Header
+                    className="text-[10px] font-extrabold uppercase tracking-widest mb-2"
                   style={{ color: theme.textSoft }}
                 >
                   Priority
-                </Text>
+                </Header>
                 <View className="flex-row flex-wrap gap-2">
                   {PRIORITIES.map((id) => {
                     const on = priority === id;

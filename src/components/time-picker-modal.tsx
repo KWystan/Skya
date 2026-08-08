@@ -6,7 +6,8 @@
  * AM/PM lives on the side, since the clock dial is 12-hour. Commits a 24h
  * `"HH:MM"` string.
  */
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { FONT_HEADER, Header, Text, TextInput } from '@/components/text';
 import { useEffect, useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { C } from '@/utils/colors';
@@ -101,7 +102,7 @@ export function TimePickerModal({
             className="w-full max-w-sm rounded-3xl border shadow-sm px-5 py-4"
             style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.6) }}
           >
-            <Text className="text-[17px] font-extrabold text-slate-800 text-center mb-3">Set a time</Text>
+            <Header className="text-[17px] font-extrabold text-slate-800 text-center mb-3">Set a time</Header>
 
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               {/* Digital readout + AM/PM */}
@@ -116,16 +117,18 @@ export function TimePickerModal({
                     keyboardType="number-pad"
                     maxLength={2}
                     accessibilityLabel="Hour"
-                    className="w-12 text-[30px] font-extrabold text-slate-800 text-center p-0"
+                    className="w-12 text-[28px] font-extrabold text-slate-800 text-center p-0"
+                    style={{ fontFamily: FONT_HEADER }}
                   />
-                  <Text className="text-[30px] font-extrabold text-slate-300">:</Text>
+                  <Header className="text-[28px] font-extrabold text-slate-300">:</Header>
                   <TextInput
                     value={minuteText}
                     onChangeText={(t) => setMinuteText(t.replace(/[^\d]/g, '').slice(0, 2))}
                     keyboardType="number-pad"
                     maxLength={2}
                     accessibilityLabel="Minute"
-                    className="w-12 text-[30px] font-extrabold text-slate-800 text-center p-0"
+                    className="w-12 text-[28px] font-extrabold text-slate-800 text-center p-0"
+                    style={{ fontFamily: FONT_HEADER }}
                   />
                 </View>
 
@@ -173,12 +176,12 @@ export function TimePickerModal({
                         ? { backgroundColor: theme.primary }
                         : { backgroundColor: theme.surface, borderColor: theme.border }}
                     >
-                      <Text
+                      <Header
                         style={on ? { color: theme.onPrimary } : { color: theme.textAccent }}
                         className="text-[12px] font-bold"
                       >
                         {s.label}
-                      </Text>
+                      </Header>
                     </Pressable>
                   );
                 })}

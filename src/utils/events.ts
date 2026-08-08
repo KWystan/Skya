@@ -40,14 +40,16 @@ export interface CatStyle {
 /**
  * Work uses the brand blue; the other base categories keep distinct semantic
  * hues (slate/violet/emerald/rose/amber) so categories stay distinguishable —
- * these are functional accents, not additional blue shades.
+ * these are functional accents, not additional blue shades. The 500-level
+ * shades are used so calendar dots/bars stay visible on light and photo
+ * backgrounds.
  */
 export const BASE_CAT_STYLE: Record<string, CatStyle> = {
   none: {
     label: 'No category', icon: 'tag',
-    color: C.slate400,
-    bar: 'bg-slate-400', dot: 'bg-slate-400',
-    chip: 'bg-slate-100 text-slate-600', ring: 'border-slate-400',
+    color: C.slate500,
+    bar: 'bg-slate-500', dot: 'bg-slate-500',
+    chip: 'bg-slate-100 text-slate-600', ring: 'border-slate-500',
   },
   work: {
     label: 'Work', icon: 'briefcase',
@@ -57,27 +59,27 @@ export const BASE_CAT_STYLE: Record<string, CatStyle> = {
   },
   personal: {
     label: 'Personal', icon: 'heart',
-    color: '#A78BFA', // violet-400
-    bar: 'bg-violet-400', dot: 'bg-violet-400',
-    chip: 'bg-violet-100 text-violet-600', ring: 'border-violet-400',
+    color: '#8B5CF6', // violet-500
+    bar: 'bg-violet-500', dot: 'bg-violet-500',
+    chip: 'bg-violet-100 text-violet-600', ring: 'border-violet-500',
   },
   school: {
     label: 'School', icon: 'graduation-cap',
-    color: C.emerald400,
-    bar: 'bg-emerald-400', dot: 'bg-emerald-400',
-    chip: 'bg-emerald-100 text-emerald-600', ring: 'border-emerald-400',
+    color: '#10B981', // emerald-500
+    bar: 'bg-emerald-500', dot: 'bg-emerald-500',
+    chip: 'bg-emerald-100 text-emerald-600', ring: 'border-emerald-500',
   },
   wishlist: {
     label: 'Wishlist', icon: 'gift',
-    color: '#FB7185', // rose-400
-    bar: 'bg-rose-400', dot: 'bg-rose-400',
-    chip: 'bg-rose-100 text-rose-600', ring: 'border-rose-400',
+    color: '#F43F5E', // rose-500
+    bar: 'bg-rose-500', dot: 'bg-rose-500',
+    chip: 'bg-rose-100 text-rose-600', ring: 'border-rose-500',
   },
   birthday: {
     label: 'Birthday', icon: 'star',
-    color: '#FBBF24', // amber-400
-    bar: 'bg-amber-400', dot: 'bg-amber-400',
-    chip: 'bg-amber-100 text-amber-600', ring: 'border-amber-400',
+    color: '#F59E0B', // amber-500
+    bar: 'bg-amber-500', dot: 'bg-amber-500',
+    chip: 'bg-amber-100 text-amber-600', ring: 'border-amber-500',
   },
 };
 
@@ -105,29 +107,29 @@ export const CUSTOM_CAT_TONES: CatTone[] = ['teal', 'orange', 'fuchsia', 'lime',
 /** Color half of a CatStyle for a custom tone; label + icon are added per-category. */
 export const TONE_STYLE: Record<CatTone, Omit<CatStyle, 'label' | 'icon'>> = {
   teal: {
-    color: '#2DD4BF', // teal-400
-    bar: 'bg-teal-400', dot: 'bg-teal-400',
-    chip: 'bg-teal-100 text-teal-700', ring: 'border-teal-400',
+    color: '#14B8A6', // teal-500
+    bar: 'bg-teal-500', dot: 'bg-teal-500',
+    chip: 'bg-teal-100 text-teal-700', ring: 'border-teal-500',
   },
   orange: {
-    color: '#FB923C', // orange-400
-    bar: 'bg-orange-400', dot: 'bg-orange-400',
-    chip: 'bg-orange-100 text-orange-700', ring: 'border-orange-400',
+    color: '#F97316', // orange-500
+    bar: 'bg-orange-500', dot: 'bg-orange-500',
+    chip: 'bg-orange-100 text-orange-700', ring: 'border-orange-500',
   },
   fuchsia: {
-    color: '#E879F9', // fuchsia-400
-    bar: 'bg-fuchsia-400', dot: 'bg-fuchsia-400',
-    chip: 'bg-fuchsia-100 text-fuchsia-700', ring: 'border-fuchsia-400',
+    color: '#D946EF', // fuchsia-500
+    bar: 'bg-fuchsia-500', dot: 'bg-fuchsia-500',
+    chip: 'bg-fuchsia-100 text-fuchsia-700', ring: 'border-fuchsia-500',
   },
   lime: {
-    color: '#A3E635', // lime-400
-    bar: 'bg-lime-400', dot: 'bg-lime-400',
-    chip: 'bg-lime-100 text-lime-700', ring: 'border-lime-400',
+    color: '#84CC16', // lime-500
+    bar: 'bg-lime-500', dot: 'bg-lime-500',
+    chip: 'bg-lime-100 text-lime-700', ring: 'border-lime-500',
   },
   red: {
-    color: '#F87171', // red-400
-    bar: 'bg-red-400', dot: 'bg-red-400',
-    chip: 'bg-red-100 text-red-700', ring: 'border-red-400',
+    color: '#EF4444', // red-500
+    bar: 'bg-red-500', dot: 'bg-red-500',
+    chip: 'bg-red-100 text-red-700', ring: 'border-red-500',
   },
 };
 
@@ -135,20 +137,52 @@ export const TONE_STYLE: Record<CatTone, Omit<CatStyle, 'label' | 'icon'>> = {
 export const DEFAULT_CAT_STYLE: CatStyle = {
   label: 'Task',
   icon: 'tag',
-  color: C.slate400,
-  bar: 'bg-slate-400', dot: 'bg-slate-400',
-  chip: 'bg-slate-100 text-slate-600', ring: 'border-slate-400',
+  color: C.slate500,
+  bar: 'bg-slate-500', dot: 'bg-slate-500',
+  chip: 'bg-slate-100 text-slate-600', ring: 'border-slate-500',
 };
+
+/* ── Per-task color (distinct + randomized look) ─────────────────────────── */
+
+/**
+ * Twelve hues spread across the color wheel (no two neighbors are close) so
+ * adjacent task bars / calendar dots always read as different colors. Category
+ * identity keeps its own colors in pickers and chips; these replace them on
+ * the per-task visuals (schedule bars, calendar & week dots).
+ */
+export const TASK_COLOR_PALETTE = [
+  '#EF4444', // red-500
+  '#F97316', // orange-500
+  '#F59E0B', // amber-500
+  '#84CC16', // lime-500
+  '#10B981', // emerald-500
+  '#14B8A6', // teal-500
+  '#0EA5E9', // sky-500
+  '#3B82F6', // blue-500
+  '#6366F1', // indigo-500
+  '#8B5CF6', // violet-500
+  '#D946EF', // fuchsia-500
+  '#F43F5E', // rose-500
+] as const;
+
+/**
+ * Distinct accent for the n-th item of a list. Steps 5 of 12 around the wheel
+ * (≈150°), so two adjacent items are ALWAYS far apart in hue — similar colors
+ * never sit side by side, no matter how the list is sorted.
+ */
+export const taskColorByIndex = (i: number): string =>
+  TASK_COLOR_PALETTE[(i * 5) % TASK_COLOR_PALETTE.length];
 
 /* ── Priorities ──────────────────────────────────────────────────────────── */
 
-export const PRIORITIES = ['low', 'normal', 'high'] as const;
+export const PRIORITIES = ['high', 'normal', 'low', 'important'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
 export const PRIORITY_META: Record<Priority, { label: string; icon: IconName }> = {
-  low: { label: 'Low', icon: 'arrow-down' },
-  normal: { label: 'Normal', icon: 'minus' },
   high: { label: 'High', icon: 'alert-triangle' },
+  normal: { label: 'Normal', icon: 'minus' },
+  low: { label: 'Low', icon: 'arrow-down' },
+  important: { label: 'Important', icon: 'star' },
 };
 
 /* ── Task row mark ────────────────────────────────────────────────────────── */
@@ -161,7 +195,7 @@ export const PRIORITY_META: Record<Priority, { label: string; icon: IconName }> 
 export type TaskMark = 'pie' | 'mood';
 
 /** Default pie fill by priority, used when a task has no explicit progress. */
-export const PROGRESS_BY_PRIORITY: Record<Priority, number> = { high: 6, normal: 4, low: 2 };
+export const PROGRESS_BY_PRIORITY: Record<Priority, number> = { high: 6, normal: 4, low: 2, important: 6 };
 
 /* ── Repeat rules ────────────────────────────────────────────────────────── */
 
@@ -272,8 +306,7 @@ export function occursOn(rule: RepeatRule, startK: string, k: string): boolean {
 export interface Task {
   id: string;
   title: string;
-  cat: string;
-  /** YYYY-MM-DD */
+  cat: string;  /** YYYY-MM-DD */
   start: string;
   /** YYYY-MM-DD (>= start) */
   end: string;
@@ -299,6 +332,17 @@ export interface Task {
   mood?: string;
   /** Filled pie segments (1–6), when `mark === 'pie'`; falls back to priority when absent. */
   progress?: number;
+  /** Free-form special note set from the task detail modal. */
+  note?: string;
+  /** Subtask checklist (managed from the task detail modal). */
+  subs?: Subtask[];
+}
+
+/** A single checklist entry under a task. */
+export interface Subtask {
+  id: string;
+  title: string;
+  done: boolean;
 }
 
 export interface Note {
@@ -353,6 +397,16 @@ export const durationLabel = (min: number): string => {
   const h = Math.floor(min / 60);
   const m = min % 60;
   return m === 0 ? `${h}h` : `${h}h ${m}m`;
+};
+
+/** "MM:SS" / "H:MM:SS" live ticking display for a running session. */
+export const tickingLabel = (sec: number): string => {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  const mm = String(m).padStart(2, '0');
+  const ss = String(s).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 };
 
 export const NOTE_EMOJIS = ['☀️', '🧘', '💧', '📚', '🏃', '🌿', '💊', '🎯'];
