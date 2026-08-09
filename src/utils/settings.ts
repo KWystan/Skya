@@ -55,8 +55,9 @@ export interface NotificationPrefs {
 
 /* ── Defaults ─────────────────────────────────────────────────────────────── */
 
+/** Default profile — a guest: empty name and avatar. Users set their own. */
 export const DEFAULT_PROFILE: ProfileSettings = {
-  name: 'Maya Skye',
+  name: '',
   avatar: '',
 };
 

@@ -37,6 +37,7 @@ yarn-error.*
 # secrets — NEVER commit service-account keys
 firebase-admin-sdk.json
 *.service-account.json
+*firebase-adminsdk*
 
 # typescript
 *.tsbuildinfo

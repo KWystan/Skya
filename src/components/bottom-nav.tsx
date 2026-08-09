@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';
 import { computeAlerts } from '@/utils/alerts';
 import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 import { Gradient } from './gradient';
 import { Icon, type IconName } from './icon';
 
@@ -133,7 +134,18 @@ function NavSlot({
       className="flex-1 items-center justify-center gap-0.5 py-1 active:scale-90"
     >
       <View className="relative">
-        <Icon name={name} size={22} color={active ? theme.primary : C.slate400} filled />
+        {name === 'user' ? (
+          /* Profile icon: outline (not a solid blob) on a soft tinted circle
+             when active. */
+          <View
+            className="w-10 h-10 items-center justify-center rounded-full"
+            style={{ backgroundColor: active ? hexA(theme.primary, 0.12) : 'transparent' }}
+          >
+            <Icon name={name} size={19} color={active ? theme.primary : C.slate400} strokeWidth={2.2} />
+          </View>
+        ) : (
+          <Icon name={name} size={22} color={active ? theme.primary : C.slate400} filled />
+        )}
         {badge && (
           <View className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500 border border-white" />
         )}

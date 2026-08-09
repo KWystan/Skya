@@ -39,11 +39,17 @@ function Divider() {
 function SettingsCard({ title, children }: { title?: string; children: ReactNode }) {
   const { theme } = useAppState();
   return (
-    <View className="rounded-3xl overflow-hidden shadow-sm mb-4" style={{ backgroundColor: theme.card }}>
+    <View
+      className="rounded-3xl shadow-sm mb-4 border"
+      style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.4) }}
+    >
       {title && (
-        <Header className="text-[12px] font-extrabold uppercase tracking-widest text-slate-800 px-4 pt-4 pb-0.5">
-          {title}
-        </Header>
+        <View className="flex-row items-center gap-2 px-4 pt-4 pb-1">
+          <View className="w-1 h-3.5 rounded-full" style={{ backgroundColor: theme.primary }} />
+          <Header className="text-[12px] font-extrabold uppercase tracking-widest text-slate-800">
+            {title}
+          </Header>
+        </View>
       )}
       {children}
     </View>
@@ -73,35 +79,50 @@ export function ProfileScreen() {
     getPermissionStatus().then(setPermission);
   }, []);
 
-  const initial = (profile.name.trim()[0] ?? '?').toUpperCase();
+  // Guest state: empty name → "G" initial + "Guest" placeholder, never a
+  // hardcoded person.
+  const nameEmpty = !profile.name.trim();
+  const initial = (profile.name.trim()[0] ?? 'G').toUpperCase();
   const qh = notifications.quietHours;
 
   return (
     <View className="flex-1">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="px-4 pb-[150px]">
-        {/* ── Identity (single unified card) — the screen title lives inside
-            the card so it stays readable on a custom background photo. ── */}
-        <View className="rounded-3xl shadow-sm overflow-hidden mt-4 mb-4" style={{ backgroundColor: theme.card }}>
+        {/* ── Identity (hero card) — the screen title lives inside the card so
+            it stays readable on a custom background photo. ── */}
+        <View
+          className="rounded-3xl shadow-sm border mt-4 mb-4"
+          style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.4) }}
+        >
           <Header className="text-[26px] font-extrabold text-slate-800 px-4 pt-4">
             Profile &amp; settings
           </Header>
-          <View className="flex-row items-center gap-3 px-4 py-3">
+          <View className="flex-row items-center gap-4 px-4 py-4">
             <Pressable
               onPress={() => setAvatarOpen(true)}
               accessibilityRole="button"
               accessibilityLabel="Change avatar"
               className="active:opacity-80"
             >
-              <Gradient
-                colors={theme.primaryGradient}
-                className="w-14 h-14 rounded-full items-center justify-center"
-              >
-                {profile.avatar ? (
-                  <Text className="text-xl" style={{ color: theme.gradientText }}>{profile.avatar}</Text>
-                ) : (
-                  <Text className="text-xl font-extrabold" style={{ color: theme.gradientText }}>{initial}</Text>
-                )}
-              </Gradient>
+              <View className="relative">
+                <Gradient
+                  colors={theme.primaryGradient}
+                  className="w-16 h-16 rounded-full items-center justify-center shadow-sm"
+                >
+                  {profile.avatar ? (
+                    <Text className="text-2xl" style={{ color: theme.gradientText }}>{profile.avatar}</Text>
+                  ) : (
+                    <Text className="text-2xl font-extrabold" style={{ color: theme.gradientText }}>{initial}</Text>
+                  )}
+                </Gradient>
+                {/* Edit hint badge */}
+                <View
+                  className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full items-center justify-center border-2"
+                  style={{ backgroundColor: theme.card, borderColor: theme.card }}
+                >
+                  <Icon name="edit" size={10} color={theme.textSoft} strokeWidth={2.6} />
+                </View>
+              </View>
             </Pressable>
 
             <View className="flex-1 min-w-0">
@@ -109,11 +130,14 @@ export function ProfileScreen() {
                 value={profile.name}
                 onChangeText={(t) => updateProfile({ name: t })}
                 maxLength={40}
-                placeholder="Your name"
+                placeholder={nameEmpty ? 'Guest' : 'Your name'}
                 placeholderTextColor={C.slate400}
                 accessibilityLabel="Display name"
-                className="text-slate-800 text-lg font-bold p-0 py-0.5"
+                className="text-slate-800 text-xl font-bold p-0 py-0.5"
               />
+              <Text className="text-[11px] font-semibold text-slate-400 mt-0.5" numberOfLines={1}>
+                {isGuest ? 'Guest profile — no account needed' : `Signed in · ${user?.email ?? 'cloud synced'}`}
+              </Text>
             </View>
           </View>
 
@@ -310,7 +334,7 @@ export function ProfileScreen() {
 function ThemeRow() {
   const { themeId, setTheme } = useAppState();
   return (
-    <View className="flex-row gap-4 px-4 py-1">
+    <View className="flex-row justify-between px-4 py-1">
       {THEME_IDS.map((id) => {
         const t = THEMES[id];
         const on = themeId === id;
@@ -320,15 +344,15 @@ function ThemeRow() {
             onPress={() => setTheme(id)}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
-            className="items-center gap-1.5 active:scale-95"
+            className="items-center gap-1.5 py-2 active:scale-95"
           >
             <View
-              className="w-12 h-12 rounded-full border-2 items-center justify-center"
-              style={{ backgroundColor: t.swatch, borderColor: on ? t.primary : 'transparent' }}
+              className="w-12 h-12 rounded-full border-2 items-center justify-center shadow-sm"
+              style={{ backgroundColor: t.swatch, borderColor: on ? t.primary : hexA(t.swatch, 0.6) }}
             >
               {on && <Icon name="check" size={20} color={t.primary} strokeWidth={3} />}
             </View>
-            <Text className="text-[11px] font-bold text-slate-600">{t.label}</Text>
+            <Text className={`text-[11px] font-bold ${on ? 'text-slate-800' : 'text-slate-500'}`}>{t.label}</Text>
           </Pressable>
         );
       })}
@@ -393,7 +417,7 @@ function BackgroundRow() {
         <Header className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mb-2">
           Pre-made backgrounds
         </Header>
-        <View className="flex-row gap-2.5">
+        <View className="flex-row gap-3">
           {BACKGROUND_PRESETS.map((p) => {
             const on = background === p.id;
             return (
@@ -406,17 +430,20 @@ function BackgroundRow() {
                 accessibilityRole="button"
                 accessibilityLabel={`Use ${p.label} background`}
                 accessibilityState={{ selected: on }}
-                className="active:scale-95"
+                className="items-center gap-1 active:scale-95"
               >
                 <Image
                   source={p.source}
-                  className="w-16 h-16 rounded-xl"
+                  className="w-16 h-16 rounded-2xl"
                   style={{
                     borderWidth: 2,
                     borderColor: on ? theme.primary : 'transparent',
                     opacity: on ? 1 : 0.85,
                   }}
                 />
+                <Header className={`text-[9px] font-bold ${on ? 'text-slate-800' : 'text-slate-400'}`}>
+                  {p.label}
+                </Header>
               </Pressable>
             );
           })}

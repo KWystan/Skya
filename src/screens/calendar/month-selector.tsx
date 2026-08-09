@@ -92,32 +92,33 @@ export function MonthSelector({
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-2">
           <Pressable
-            onPress={view === 'month' ? togglePop : () => onViewChange('month')}
+            onPress={togglePop}
             accessibilityRole="button"
-            accessibilityLabel={view === 'month' ? 'Pick month' : 'Switch to month view'}
+            accessibilityLabel="Pick month"
             className="flex-row items-center gap-1.5 active:scale-95"
           >
             <Header className="text-[19px] font-extrabold text-slate-800">{label}</Header>
             <Icon name="chevron-down" size={14} color={C.slate800} strokeWidth={3} />
           </Pressable>
+
+          {/* View-mode dropdown — Year / Month / Week, right by the label. */}
+          <Pressable
+            onPress={() => setViewOpen((v) => !v)}
+            accessibilityRole="button"
+            accessibilityLabel="Switch calendar view"
+            className="h-8 px-2 flex-row items-center gap-1 rounded-full active:scale-95"
+            style={{ backgroundColor: hexA(theme.card, 0.85) }}
+          >
+            <Icon name="calendar" size={13} color={C.slate800} strokeWidth={2.4} />
+            <Text className="text-[11px] font-extrabold text-slate-800">{VIEW_LABEL[view]}</Text>
+            <Icon name="chevron-down" size={10} color={C.slate800} strokeWidth={3} />
+          </Pressable>
+
           <NavArrow onPress={() => nav(-1)} label={NAV_LABEL[view].prev} icon="chevron-left" />
           <NavArrow onPress={() => nav(1)} label={NAV_LABEL[view].next} icon="chevron-right" />
         </View>
 
         <View className="flex-row items-center gap-2">
-          {/* View-mode dropdown — labeled pill so the active view is obvious. */}
-          <Pressable
-            onPress={() => setViewOpen((v) => !v)}
-            accessibilityRole="button"
-            accessibilityLabel="Switch calendar view"
-            className="h-9 px-2.5 flex-row items-center gap-1.5 rounded-full active:scale-95"
-            style={{ backgroundColor: hexA(theme.card, 0.85) }}
-          >
-            <Icon name="layers" size={14} color={C.slate800} strokeWidth={2.4} />
-            <Text className="text-xs font-extrabold text-slate-800">{VIEW_LABEL[view]}</Text>
-            <Icon name="chevron-down" size={11} color={C.slate800} strokeWidth={3} />
-          </Pressable>
-
           {/* Category-filter dropdown — icon-only trigger on the top row. */}
           <Pressable
             onPress={() => setFilterOpen((v) => !v)}
@@ -129,6 +130,7 @@ export function MonthSelector({
             <Icon name={active.icon} size={16} color={C.slate800} strokeWidth={2.4} />
           </Pressable>
 
+          {/* Today — the calendar logo stays right here. */}
           <Pressable
             onPress={jumpToday}
             accessibilityRole="button"

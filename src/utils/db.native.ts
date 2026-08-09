@@ -287,7 +287,12 @@ export function hydrateAll(): Hydrated {
       notes: hydratedNotes,
       templates: hydratedTemplates,
       customCategories: hydratedCats,
-      profile: profileRow ? (JSON.parse(profileRow.value) as ProfileSettings) : DEFAULT_PROFILE,
+      // Legacy cleanup: early installs persisted the placeholder name
+      // "Maya Skye" — treat it as an unset (guest) profile.
+      profile:
+        profileRow && JSON.parse(profileRow.value).name !== 'Maya Skye'
+          ? (JSON.parse(profileRow.value) as ProfileSettings)
+          : DEFAULT_PROFILE,
       notifications: notifRow ? (JSON.parse(notifRow.value) as NotificationPrefs) : DEFAULT_NOTIFICATIONS,
       theme: themeRow && (THEME_IDS as readonly string[]).includes(themeRow.value) ? (themeRow.value as ThemeId) : DEFAULT_THEME,
       background: bgRow && bgRow.value ? bgRow.value : null,

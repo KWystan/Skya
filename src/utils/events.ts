@@ -381,8 +381,9 @@ export const DURATION_PRESETS = [15, 30, 60, 90, 120];
 export const DURATION_STEP = 15;
 export const DURATION_MIN = 15;
 export const DURATION_MAX = 24 * 60;
-/** Default duration for tasks with a time but no stored duration. */
-export const DEFAULT_DURATION = 60;
+/** Default duration for tasks with a time but no stored duration — 0 means
+ * "no duration set" (duration is optional, not mandatory). */
+export const DEFAULT_DURATION = 0;
 
 export const clampDuration = (min: number): number =>
   Math.min(DURATION_MAX, Math.max(DURATION_MIN, min));
