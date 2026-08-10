@@ -8,18 +8,18 @@
  * An about/data footer closes the page.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { Image, Linking, Pressable, ScrollView, Switch, View } from 'react-native';
+import { Image, Linking, Modal, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Header, Text, TextInput } from '@/components/text';
 import { useAppState } from '@/hooks/use-app-state';
 import { useAuth } from '@/hooks/use-auth';
+import { useOnline } from '@/hooks/use-online';
 import { LEAD_TIME_OPTIONS, type LeadTime } from '@/utils/settings';
 import { getPermissionStatus } from '@/utils/notifications';
 import { C } from '@/utils/colors';
 import { hexA, THEME_IDS, THEMES } from '@/utils/theme';
 import { type IconName } from '@/components/icon';
 import { Icon } from '@/components/icon';
-import { Gradient } from '@/components/gradient';
 import { pickAndStoreBackground, removeBackgroundFile } from '@/utils/background';
 import { BACKGROUND_PRESETS, backgroundSource, isPreset } from '@/utils/background-presets';
 import { AvatarPickerModal } from '@/components/avatar-picker-modal';
@@ -65,9 +65,28 @@ const fmtTime = (t: string): string => {
 };
 
 export function ProfileScreen() {
-  const { profile, notifications, updateProfile, updateNotifications, showToast, theme, syncMeta } = useAppState();
-  const { user, isGuest, logOut } = useAuth();
+  const { profile, notifications, updateProfile, updateNotifications, showToast, theme, syncMeta, syncError } = useAppState();
+  const { user, isGuest, logOut, ready } = useAuth();
+  const online = useOnline();
   const router = useRouter();
+
+  // Honest sync status: the persisted syncedAt is the LAST successful sync,
+  // so it must not be presented as "synced now" while offline or with edits
+  // still waiting to push.
+  const offline = online === false;
+  const syncIcon: IconName = !ready || offline ? 'alert-triangle' : syncError ? 'alert-triangle' : syncMeta.dirty ? 'clock' : 'check';
+  const syncColor = !ready ? C.slate400 : offline || syncError ? C.rose500 : syncMeta.dirty ? C.amber500 : C.emerald400;
+  const syncLabel = !ready
+    ? 'Cloud sync not configured — local only'
+    : offline
+      ? 'Offline — will sync when back online'
+      : syncError
+        ? `Sync problem: ${syncError}`
+        : syncMeta.dirty
+          ? 'Changes waiting to sync…'
+          : syncMeta.syncedAt
+            ? `Synced to cloud · ${new Date(syncMeta.syncedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+            : 'Syncing…';
 
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [quietStartOpen, setQuietStartOpen] = useState(false);
@@ -105,16 +124,23 @@ export function ProfileScreen() {
               className="active:opacity-80"
             >
               <View className="relative">
-                <Gradient
-                  colors={theme.primaryGradient}
-                  className="w-16 h-16 rounded-full items-center justify-center shadow-sm"
+                {/* Airy avatar: light tinted circle + outline user icon — not a
+                    solid gradient blob. Emoji/initial show when set. */}
+                <View
+                  className="w-16 h-16 rounded-full items-center justify-center border-2"
+                  style={{
+                    backgroundColor: hexA(theme.primary, 0.08),
+                    borderColor: hexA(theme.primary, 0.3),
+                  }}
                 >
                   {profile.avatar ? (
-                    <Text className="text-2xl" style={{ color: theme.gradientText }}>{profile.avatar}</Text>
+                    <Text className="text-2xl" style={{ color: theme.textAccent }}>{profile.avatar}</Text>
+                  ) : profile.name.trim() ? (
+                    <Text className="text-2xl font-extrabold" style={{ color: theme.textAccent }}>{initial}</Text>
                   ) : (
-                    <Text className="text-2xl font-extrabold" style={{ color: theme.gradientText }}>{initial}</Text>
+                    <Icon name="user" size={26} color={theme.textSoft} strokeWidth={2} />
                   )}
-                </Gradient>
+                </View>
                 {/* Edit hint badge */}
                 <View
                   className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full items-center justify-center border-2"
@@ -132,26 +158,19 @@ export function ProfileScreen() {
                 maxLength={40}
                 placeholder={nameEmpty ? 'Guest' : 'Your name'}
                 placeholderTextColor={C.slate400}
-                accessibilityLabel="Display name"
+                accessibilityLabel="Personal label"
                 className="text-slate-800 text-xl font-bold p-0 py-0.5"
               />
-              <Text className="text-[11px] font-semibold text-slate-400 mt-0.5" numberOfLines={1}>
-                {isGuest ? 'Guest profile — no account needed' : `Signed in · ${user?.email ?? 'cloud synced'}`}
+              {/* Charm, not identity — one line setting expectations. */}
+              <Text className="text-[10px] font-semibold text-slate-400 mt-0.5" numberOfLines={1}>
+                Personal label · {isGuest ? 'stays on this device' : 'synced across devices'}
               </Text>
             </View>
           </View>
 
           <Divider />
-          <View className="flex-row items-center gap-1.5 px-4 py-3">
-            <Icon name="check" size={12} color={C.emerald400} strokeWidth={3} />
-            <Text className="text-xs font-medium text-slate-400">
-              All changes saved · on this device only
-            </Text>
-          </View>
-        </View>
 
-        {/* ── Account (guest vs signed-in + cloud sync status) ── */}
-        <SettingsCard title="Account">
+          {/* ── Account — merged into the identity card. ── */}
           {!user || isGuest ? (
             <Pressable
               onPress={() => router.push('/login')}
@@ -174,14 +193,14 @@ export function ProfileScreen() {
             <>
               <View className="flex-row items-center gap-3 px-4 py-3">
                 <View className="w-9 h-9 rounded-full items-center justify-center" style={{ backgroundColor: theme.surface }}>
-                  <Icon name="check" size={16} color={C.emerald400} strokeWidth={3} />
+                  <Icon name={syncIcon} size={16} color={syncColor} strokeWidth={3} />
                 </View>
                 <View className="flex-1 min-w-0">
                   <Text className="text-[14px] font-extrabold text-slate-800" numberOfLines={1}>
-                    {user?.email ?? 'Signed in'}
+                    {user?.username ?? 'Signed in'}
                   </Text>
                   <Text className="text-[11px] font-semibold text-slate-400 mt-0.5">
-                    {syncMeta.syncedAt ? `Synced to cloud · ${new Date(syncMeta.syncedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Syncing…'}
+                    {syncLabel}
                   </Text>
                 </View>
               </View>
@@ -189,7 +208,15 @@ export function ProfileScreen() {
               <FooterRow label="Sign out" danger onPress={() => logOut()} />
             </>
           )}
-        </SettingsCard>
+
+          <Divider />
+          <View className="flex-row items-center gap-1.5 px-4 py-3">
+            <Icon name="check" size={12} color={C.emerald400} strokeWidth={3} />
+            <Text className="text-xs font-medium text-slate-400">
+              {isGuest ? 'All changes saved · on this device only' : 'All changes saved · synced to cloud'}
+            </Text>
+          </View>
+        </View>
 
         {/* ── Notifications (card list with inline expansions) ── */}
         <SettingsCard title="Notifications">
@@ -197,6 +224,10 @@ export function ProfileScreen() {
             icon="sun"
             title="Daily digest"
             subtitle="A morning summary of today's tasks"
+            info={{
+              title: 'Daily digest',
+              body: 'When turned on, one digest notification fires every morning at the time you pick, giving you a quick summary of the day ahead — today’s tasks at a glance, nothing more.',
+            }}
             value={notifications.dailyDigest}
             onValueChange={(v) => updateNotifications({ dailyDigest: v })}
           />
@@ -214,6 +245,10 @@ export function ProfileScreen() {
             icon="bell"
             title="Task reminders"
             subtitle="Remind me before a task is due"
+            info={{
+              title: 'Task reminders',
+              body: 'When turned on, every timed task fires a reminder before it starts — at the lead time you choose below (e.g. 15 min, 1 hour, or the day before). Completed occurrences are skipped.',
+            }}
             value={notifications.taskReminders}
             onValueChange={(v) => updateNotifications({ taskReminders: v })}
           />
@@ -231,6 +266,10 @@ export function ProfileScreen() {
             icon="repeat"
             title="Repeating-note nudges"
             subtitle="A nudge when a recurring note comes due"
+            info={{
+              title: 'Repeating-note nudges',
+              body: 'When turned on, your recurring routines (daily, weekdays, weekends, custom days) get a gentle notification at their scheduled time, so a habit is never missed.',
+            }}
             value={notifications.noteNudges}
             onValueChange={(v) => updateNotifications({ noteNudges: v })}
           />
@@ -239,6 +278,10 @@ export function ProfileScreen() {
             icon="moon"
             title="Quiet hours"
             subtitle={qh.enabled ? `${fmtTime(qh.start)} – ${fmtTime(qh.end)}` : 'Silence notifications overnight'}
+            info={{
+              title: 'Quiet hours',
+              body: 'When turned on, reminders falling inside this window are skipped instead of delivered — so overnight silence is guaranteed, no matter what’s scheduled.',
+            }}
             value={qh.enabled}
             onValueChange={(v) => updateNotifications({ quietHours: { ...qh, enabled: v } })}
           />
@@ -465,28 +508,46 @@ function BackgroundRow() {
   );
 }
 
-/** A toggle row: left icon, label + subtitle, right switch. */
+/** A toggle row: left icon, label + subtitle, info button, right switch. */
 function ToggleRow({
   icon,
   title,
   subtitle,
+  info,
   value,
   onValueChange,
 }: {
   icon: IconName;
   title: string;
   subtitle: string;
+  /** When set, an "i" button opens a modal explaining the feature. */
+  info?: { title: string; body: string };
   value: boolean;
   onValueChange(v: boolean): void;
 }) {
   const { theme } = useAppState();
+  const [infoOpen, setInfoOpen] = useState(false);
   return (
     <View className="flex-row items-center gap-3 px-4 py-3">
       <View className="w-7 items-center justify-center">
         <Icon name={icon} size={17} color={C.slate400} />
       </View>
       <View className="flex-1 pr-1">
-        <Text className="text-[15px] font-medium text-slate-800">{title}</Text>
+        <View className="flex-row items-center gap-1.5">
+          <Text className="text-[15px] font-medium text-slate-800">{title}</Text>
+          {info && (
+            <Pressable
+              onPress={() => setInfoOpen(true)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`What does ${title} do?`}
+              className="w-5 h-5 rounded-full items-center justify-center active:scale-90"
+              style={{ backgroundColor: hexA(theme.border, 0.35) }}
+            >
+              <Icon name="info" size={11} color={C.slate500} strokeWidth={2.6} />
+            </Pressable>
+          )}
+        </View>
         <Text className="text-[12px] font-normal text-slate-400 mt-0.5">{subtitle}</Text>
       </View>
       <Switch
@@ -496,7 +557,64 @@ function ToggleRow({
         thumbColor={C.white}
         accessibilityLabel={title}
       />
+
+      {info && (
+        <FeatureInfoModal
+          visible={infoOpen}
+          title={info.title}
+          body={info.body}
+          onClose={() => setInfoOpen(false)}
+        />
+      )}
     </View>
+  );
+}
+
+/** Small centered modal explaining what a notification feature does. */
+function FeatureInfoModal({
+  visible,
+  title,
+  body,
+  onClose,
+}: {
+  visible: boolean;
+  title: string;
+  body: string;
+  onClose(): void;
+}) {
+  const { theme } = useAppState();
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <View className="flex-1 items-center justify-center bg-black/40 px-8">
+        <Pressable className="absolute inset-0" onPress={onClose} accessibilityLabel="Close" />
+        <View
+          className="w-full max-w-[320px] rounded-3xl border shadow-sm px-5 py-5"
+          style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.6) }}
+        >
+          <View className="flex-row items-center gap-2 mb-2">
+            <View
+              className="w-7 h-7 rounded-full items-center justify-center"
+              style={{ backgroundColor: hexA(theme.primary, 0.12) }}
+            >
+              <Icon name="info" size={14} color={theme.primary} strokeWidth={2.6} />
+            </View>
+            <Header className="flex-1 text-[16px] font-extrabold text-slate-800">{title}</Header>
+          </View>
+          <Text className="text-[13px] font-medium text-slate-600 leading-[20px]">{body}</Text>
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Got it"
+            className="mt-4 w-full py-2.5 rounded-full items-center active:scale-[.98]"
+            style={{ backgroundColor: theme.primary }}
+          >
+            <Text className="text-[13px] font-extrabold" style={{ color: theme.onPrimary }}>
+              Got it
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
   );
 }
 

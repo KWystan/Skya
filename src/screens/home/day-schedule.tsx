@@ -563,7 +563,7 @@ export function DaySchedule({ filter }: { filter: string }) {
                 }}
               >
                 <View
-                  className={`flex-1 rounded-full border border-black/20 ${b.ev.done ? 'opacity-40' : ''}`}
+                  className={`flex-1 rounded-full border border-black/20 ${b.ev.doneOn.includes(selectedK) ? 'opacity-40' : ''}`}
                   style={{ backgroundColor: taskColorByIndex(i) }}
                 />
               </Pressable>
@@ -596,7 +596,7 @@ export function DaySchedule({ filter }: { filter: string }) {
                   />
                   <Text
                     className={`flex-1 text-[13px] font-extrabold text-slate-800 ${
-                      b.ev.done ? 'line-through text-slate-500' : ''
+                      b.ev.doneOn.includes(selectedK) ? 'line-through text-slate-500' : ''
                     }`}
                     numberOfLines={1}
                   >
@@ -630,14 +630,14 @@ export function DaySchedule({ filter }: { filter: string }) {
                 onPress={() => openDetail(ev)}
                 accessibilityRole="button"
                 className={`rounded-2xl shadow-sm p-3 flex-row items-center gap-3 active:scale-[.98] ${
-                  ev.done ? 'opacity-60' : ''
+                  ev.doneOn.includes(selectedK) ? 'opacity-60' : ''
                 }`}
                 style={{ backgroundColor: theme.card }}
               >
                 <View className="flex-1 min-w-0">
                   <Text
                     className={`text-[14px] font-extrabold text-slate-800 ${
-                      ev.done ? 'line-through text-slate-300' : ''
+                      ev.doneOn.includes(selectedK) ? 'line-through text-slate-300' : ''
                     }`}
                     numberOfLines={1}
                   >

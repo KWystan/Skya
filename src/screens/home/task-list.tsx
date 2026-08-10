@@ -12,7 +12,7 @@ import { Header, Text } from '@/components/text';
 import { useEffect, useMemo, useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { timeLabel12 } from '@/utils/date';
-import { durationLabel, isMulti, spanDays, taskColorByIndex, tickingLabel } from '@/utils/events';
+import { durationLabel, isMulti, spanDays, taskColorByIndex, tickingLabel, type Priority } from '@/utils/events';
 import { Checkbox } from '@/components/checkbox';
 import { TaskMark } from '@/components/task-mark';
 import { Icon } from '@/components/icon';
@@ -52,13 +52,15 @@ export function TaskList({
 
   return (
     <View className="gap-2 mt-2">
-      {items.map((ev, i) => (
+      {items.map((ev, i) => {
+        const done = ev.doneOn.includes(selectedK);
+        return (
         <Pressable
           key={ev.id}
           onPress={() => openDetail(ev)}
           accessibilityRole="button"
           className={`rounded-2xl shadow-sm p-3 flex-row gap-3 items-center mb-2 active:scale-[.98] ${
-            ev.done ? 'opacity-60' : ''
+            done ? 'opacity-60' : ''
           }`}
           style={{
             backgroundColor: theme.card,
@@ -73,10 +75,10 @@ export function TaskList({
             shadowOffset: { width: 0, height: 3 },
           }}
         >
-          <Checkbox done={ev.done} onToggle={() => onToggle(ev.id)} />
+          <Checkbox done={done} onToggle={() => onToggle(ev.id)} />
           <View className="flex-1 min-w-0">
             <Text
-              className={`text-[14px] font-extrabold text-slate-800 ${ev.done ? 'line-through text-slate-300' : ''}`}
+              className={`text-[14px] font-extrabold text-slate-800 ${done ? 'line-through text-slate-300' : ''}`}
               numberOfLines={1}
             >
               {ev.title}
@@ -85,13 +87,15 @@ export function TaskList({
               // Live countdown while this task's timer runs and the task is
               // still unchecked/in progress.
               const running =
-                !ev.done &&
+                !done &&
                 !!ev.duration &&
                 runningTaskId === ev.id.split('#')[0] &&
                 timerStartedAt !== null;
-              if (!ev.time && !isMulti(ev) && !running && !ev.subs?.length) return null;
+              const priority = ev.priority === 'high' || ev.priority === 'important';
+              if (!ev.time && !isMulti(ev) && !running && !ev.subs?.length && !priority) return null;
               return (
                 <View className="flex-row items-center gap-1.5 mt-0.5">
+                  {priority && <PriorityChip priority={ev.priority} />}
                   {ev.time ? (
                     <Header className="text-[11px] font-bold text-slate-400" numberOfLines={1}>
                       {timeLabel12(ev.time)}
@@ -120,7 +124,24 @@ export function TaskList({
           </View>
           <TaskMark task={ev} />
         </Pressable>
-      ))}
+        );
+      })}
+    </View>
+  );
+}
+
+/** Priority label chip — only High (rose) and Important (amber). */
+function PriorityChip({ priority }: { priority: Priority }) {
+  const important = priority === 'important';
+  const color = important ? '#B45309' : '#BE123C';
+  return (
+    <View
+      className={`flex-row items-center gap-1 px-1.5 py-0.5 rounded-full ${important ? 'bg-amber-100' : 'bg-rose-100'}`}
+    >
+      <Icon name={important ? 'star' : 'alert-triangle'} size={8} color={color} strokeWidth={3} />
+      <Header className="text-[9px] font-bold" style={{ color }}>
+        {important ? 'IMPORTANT' : 'HIGH'}
+      </Header>
     </View>
   );
 }

@@ -105,10 +105,11 @@ export function computeAlerts(
 
     if (prefs.taskReminders) {
       for (const t of tasks) {
-        if (!t.reminder || !t.time || t.done) continue;
+        if (!t.reminder || !t.time) continue;
         const occurs =
           t.repeat && t.repeat.freq !== 'none' ? occursOn(t.repeat, t.start, k) : t.start === k;
         if (!occurs) continue;
+        if (t.doneOn.includes(k)) continue; // completed on this occurrence
         const tMin = minutesOf(t.time);
         if (tMin === null) continue;
         const at = new Date(dayStart + (tMin - leadMin) * 60_000);

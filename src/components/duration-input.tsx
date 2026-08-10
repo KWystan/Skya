@@ -52,7 +52,7 @@ export function DurationInput({ value, onChange }: { value: number; onChange: (m
       <View className="w-7 items-center justify-center">
         <Icon name="layers" size={17} color={C.slate400} />
       </View>
-      <Text className="flex-1 text-[15px] font-medium text-slate-800">Duration</Text>
+      <Text className="flex-1 text-[16px] font-medium text-slate-800">Duration</Text>
 
       <View className="flex-row items-end gap-1.5 pr-2">
         {/* Hours */}
@@ -69,7 +69,7 @@ export function DurationInput({ value, onChange }: { value: number; onChange: (m
             placeholder="0"
             placeholderTextColor={C.slate400}
             selectTextOnFocus
-            className="min-w-[52px] rounded-xl px-2 py-2 text-center text-[15px] font-bold text-slate-800"
+            className="min-w-[60px] rounded-xl px-2 py-2.5 text-center text-[17px] font-bold text-slate-800"
             style={{ backgroundColor: theme.surface }}
           />
           <Header className="text-[9px] font-extrabold uppercase tracking-widest text-slate-400 mt-1">
@@ -93,7 +93,7 @@ export function DurationInput({ value, onChange }: { value: number; onChange: (m
             placeholder="00"
             placeholderTextColor={C.slate400}
             selectTextOnFocus
-            className="min-w-[52px] rounded-xl px-2 py-2 text-center text-[15px] font-bold text-slate-800"
+            className="min-w-[60px] rounded-xl px-2 py-2.5 text-center text-[17px] font-bold text-slate-800"
             style={{ backgroundColor: theme.surface }}
           />
           <Header className="text-[9px] font-extrabold uppercase tracking-widest text-slate-400 mt-1">

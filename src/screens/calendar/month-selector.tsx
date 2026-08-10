@@ -1,7 +1,8 @@
 /**
  * Calendar top row: view-aware label + prev/next navigation (month / year /
- * week depending on the active view), the view-mode dropdown (Year / Month /
- * Week), a category-filter dropdown (icon button) and a Today button.
+ * week depending on the active view), a category-filter dropdown (icon
+ * button), and one combined Today + view control: the calendar icon opens a
+ * menu holding "Jump to today" plus the Year / Month / Week view options.
  * Popovers reuse the "giant absolute backdrop" pattern so a tap anywhere
  * outside closes them.
  */
@@ -101,19 +102,6 @@ export function MonthSelector({
             <Icon name="chevron-down" size={14} color={C.slate800} strokeWidth={3} />
           </Pressable>
 
-          {/* View-mode dropdown — Year / Month / Week, right by the label. */}
-          <Pressable
-            onPress={() => setViewOpen((v) => !v)}
-            accessibilityRole="button"
-            accessibilityLabel="Switch calendar view"
-            className="h-8 px-2 flex-row items-center gap-1 rounded-full active:scale-95"
-            style={{ backgroundColor: hexA(theme.card, 0.85) }}
-          >
-            <Icon name="calendar" size={13} color={C.slate800} strokeWidth={2.4} />
-            <Text className="text-[11px] font-extrabold text-slate-800">{VIEW_LABEL[view]}</Text>
-            <Icon name="chevron-down" size={10} color={C.slate800} strokeWidth={3} />
-          </Pressable>
-
           <NavArrow onPress={() => nav(-1)} label={NAV_LABEL[view].prev} icon="chevron-left" />
           <NavArrow onPress={() => nav(1)} label={NAV_LABEL[view].next} icon="chevron-right" />
         </View>
@@ -130,15 +118,17 @@ export function MonthSelector({
             <Icon name={active.icon} size={16} color={C.slate800} strokeWidth={2.4} />
           </Pressable>
 
-          {/* Today — the calendar logo stays right here. */}
+          {/* Today + view-mode dropdown — one trigger; the menu holds
+              Jump to today plus Year / Month / Week. */}
           <Pressable
-            onPress={jumpToday}
+            onPress={() => setViewOpen((v) => !v)}
             accessibilityRole="button"
-            accessibilityLabel="Jump to today"
-            className="w-9 h-9 rounded-full items-center justify-center active:scale-90"
+            accessibilityLabel="Jump to today or switch calendar view"
+            className="h-9 pl-2.5 pr-1.5 flex-row items-center gap-0.5 rounded-full active:scale-90"
             style={{ backgroundColor: hexA(theme.card, 0.85) }}
           >
             <Icon name="calendar" size={16} color={C.slate800} strokeWidth={2.4} />
+            <Icon name="chevron-down" size={12} color={C.slate800} strokeWidth={3} />
           </Pressable>
         </View>
       </View>
@@ -154,6 +144,22 @@ export function MonthSelector({
             className="absolute right-0 top-12 w-[180px] rounded-2xl shadow-xl border p-1.5 z-40"
             style={{ backgroundColor: theme.card, borderColor: theme.border }}
           >
+            {/* Jump to today — part of the same menu as the views. From any
+                non-month view it switches to Month first. */}
+            <Pressable
+              onPress={() => {
+                jumpToday();
+                if (view !== 'month') onViewChange('month');
+                setViewOpen(false);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Jump to today"
+              className="flex-row items-center gap-2.5 px-3 py-2.5 rounded-xl active:scale-[.97]"
+            >
+              <Icon name="clock" size={14} color={C.slate800} strokeWidth={2.4} />
+              <Text className="text-[13px] font-bold text-slate-800">Jump to today</Text>
+            </Pressable>
+            <View className="h-px my-1" style={{ backgroundColor: hexA(theme.border, 0.4) }} />
             {(['year', 'month', 'week'] as const).map((v) => {
               const on = view === v;
               return (

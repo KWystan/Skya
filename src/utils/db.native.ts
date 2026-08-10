@@ -38,6 +38,7 @@ interface TaskRow {
   end: string;
   priority: string;
   done: number;
+  doneOn: string | null;
   time: string | null;
   duration: number | null;
   reminder: number;
@@ -146,6 +147,12 @@ const MIGRATIONS: Array<(db: SQLiteDatabase) => void> = [
   (db) => {
     db.execSync('ALTER TABLE tasks ADD COLUMN subs TEXT;');
   },
+  // v5 → v6: task completion became PER DAY (`doneOn` JSON keys). The legacy
+  // `done` flag migrates to "done on its start date".
+  (db) => {
+    db.execSync('ALTER TABLE tasks ADD COLUMN doneOn TEXT;');
+    db.execSync(`UPDATE tasks SET doneOn = '["' || start || '"]' WHERE done = 1;`);
+  },
 ];
 
 let db: SQLiteDatabase | null = null;
@@ -181,7 +188,8 @@ const rowToTask = (r: TaskRow): Task => ({
   start: r.start,
   end: r.end,
   priority: r.priority as Priority,
-  done: !!r.done,
+  // Pre-v6 rows carry completion in the legacy `done` flag → done on start.
+  doneOn: r.doneOn ? parseArr<string>(r.doneOn) : r.done ? [r.start] : [],
   time: r.time ?? undefined,
   duration: r.duration ?? undefined,
   reminder: !!r.reminder,
@@ -317,14 +325,15 @@ export function persistAll(s: Snapshot): void {
       database.execSync('DELETE FROM tasks');
       for (const t of s.tasks) {
         database.runSync(
-          'INSERT INTO tasks (id, title, cat, start, end, priority, done, time, duration, reminder, repeat, planOf, mark, mood, num, note, subs) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO tasks (id, title, cat, start, end, priority, done, doneOn, time, duration, reminder, repeat, planOf, mark, mood, num, note, subs) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           t.id,
           t.title,
           t.cat,
           t.start,
           t.end,
           t.priority,
-          t.done ? 1 : 0,
+          t.doneOn.length > 0 ? 1 : 0,
+          t.doneOn.length > 0 ? JSON.stringify(t.doneOn) : null,
           t.time ?? null,
           t.duration ?? null,
           t.reminder ? 1 : 0,

@@ -64,7 +64,7 @@ export function CategoryPicker({
           </View>
         )}
         <Text
-          className={compact ? 'text-[13px] font-bold' : 'flex-1 text-[15px] font-medium text-slate-800'}
+          className={compact ? 'text-[13px] font-bold' : 'flex-1 text-[16px] font-medium text-slate-800'}
           style={compact ? { color: theme.textAccent } : undefined}
         >
           {catStyle(value).label}

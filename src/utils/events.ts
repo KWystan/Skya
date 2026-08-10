@@ -302,16 +302,18 @@ export function occursOn(rule: RepeatRule, startK: string, k: string): boolean {
 }
 
 /* ── Models ──────────────────────────────────────────────────────────────── */
-
 export interface Task {
   id: string;
   title: string;
-  cat: string;  /** YYYY-MM-DD */
+  cat: string;
+  /** YYYY-MM-DD */
   start: string;
   /** YYYY-MM-DD (>= start) */
   end: string;
   priority: Priority;
-  done: boolean;
+  /** `YYYY-MM-DD` keys this task was completed on — done is PER DAY, so
+   * checking a recurring task on one day never marks its other occurrences. */
+  doneOn: string[];
   /** "HH:MM" or null */
   time?: string | null;
   /** Duration in minutes; schedule bars scale by it. Defaults to 60 when absent. */

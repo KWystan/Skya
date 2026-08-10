@@ -56,7 +56,7 @@ export function HomeScreen() {
   const handleToggle = (id: string) => {
     const base = id.split('#')[0]; // recurring copies carry a `#<date-key>` suffix
     const ev = monthEvents.find((e) => e.id.split('#')[0] === base);
-    const next = !ev?.done;
+    const next = !ev?.doneOn.includes(selectedK);
     toggleTask(base);
     showToast(next ? 'Nice — task done ✓' : 'Back on the list');
   };

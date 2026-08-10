@@ -8,9 +8,12 @@
  * NOTE: this is the CLIENT config (public by design). The Firebase Admin SDK
  * service-account key must never be bundled in the app — it grants full
  * database access and bypasses all security rules.
+ *
+ * There is NO Firebase Auth here: accounts are plain Firestore documents
+ * keyed by username (`users/{username}`), so this module only initializes
+ * Firestore.
  */
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 
 const env = process.env as Record<string, string | undefined>;
@@ -22,13 +25,6 @@ export const firebaseConfig = {
   storageBucket: env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET ?? '',
   messagingSenderId: env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ?? '',
   appId: env.EXPO_PUBLIC_FIREBASE_APP_ID ?? '',
-};
-
-/** Google OAuth client IDs (empty → Google button disabled). */
-export const googleClientIds = {
-  web: env.EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID ?? '',
-  android: env.EXPO_PUBLIC_FIREBASE_ANDROID_CLIENT_ID ?? '',
-  ios: env.EXPO_PUBLIC_FIREBASE_IOS_CLIENT_ID ?? '',
 };
 
 /** True when the client is configured; otherwise the app runs 100% local. */
@@ -43,5 +39,4 @@ try {
   app = null; // A broken config must never crash the app — stay local.
 }
 
-export const auth: Auth | null = app ? getAuth(app) : null;
 export const db: Firestore | null = app ? getFirestore(app) : null;

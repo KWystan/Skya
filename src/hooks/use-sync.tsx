@@ -1,32 +1,64 @@
 /**
- * Sync coordinator, mounted once inside the app tree:
+ * Sync coordinator, mounted once inside the app tree.
  *
- * - Pull: when a REAL (non-guest) user is signed in, reconcile once per uid:
- *   no remote doc → push local; remote newer than our last sync → replace
- *   local with remote (`replaceAll`); otherwise push local. A device that
- *   never synced pulls the account's data instead of clobbering it.
- * - Push: every local change (debounced) pushes the full snapshot.
+ * Model: one Firestore doc per account (`users/{username} = { passwordHash,
+ * snapshot, updatedAt }`), whole-doc last-write-wins by `updatedAt`. Both
+ * `syncedAt` and `dirty` are server-time / persisted in the snapshot's
+ * `sync` meta, so the same comparison works across restarts.
  *
- * Guests (anonymous) never sync — the app is 100% local until the user
- * signs in. Offline failures are swallowed; the next change/launch retries.
+ * - Connectivity: nothing touches the network while offline (`online ===
+ *   false`). A connectivity regain re-runs both the pull and the push effects,
+ *   so edits made offline (persisted to SQLite with `dirty` set) sync once the
+ *   internet is back — no user action needed.
+ * - Pull: once per username/foreground/regain. No remote doc → push local
+ *   (first sync). Remote newer + no unsynced local edits → adopt the remote.
+ *   Remote newer + unsynced edits → push local first (never destroy work).
+ *   Remote same-or-older + nothing unsynced → no-op (an own just-pushed doc
+ *   is never re-adopted). A snapshot reference change mid-pull counts as
+ *   "unsynced" so an edit committed while the pull is in flight is never
+ *   clobbered by an adopt.
+ * - Push: any real local change sets the persisted `dirty` flag and debounces
+ *   a full-snapshot push; success clears it and stores the SERVER timestamp.
+ *   The first run per username only records a baseline — a mount or sign-in
+ *   is not mistaken for an edit, so a fresh device adopts the account's cloud
+ *   data instead of clobbering it.
+ *
+ * Guests never sync — the app is 100% local until the user signs in.
  */
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useAuth } from './use-auth';
 import { useAppState } from './use-app-state';
+import { useOnline } from './use-online';
 import { pullSnapshot, pushSnapshot } from '@/utils/sync';
+import { db } from '@/utils/firebase';
 import type { Snapshot } from '@/utils/db';
+
+/** Human-readable label for a Firestore/network sync failure. */
+function syncErrorLabel(e: unknown): string {
+  const code = (e as { code?: string }).code;
+  if (code === 'permission-denied') return 'Cloud access is blocked — check the Firestore rules.';
+  if (code === 'unavailable' || code === 'deadline-exceeded' || code === 'not-found') {
+    return 'No internet — changes will sync when back online.';
+  }
+  const msg = (e as Error | undefined)?.message;
+  if (msg && msg !== '[object Object]') return msg.slice(0, 90);
+  return 'Cloud sync failed — will retry automatically.';
+}
 
 export function useSync() {
   const { user, isGuest } = useAuth();
   const {
     tasks, notes, templates, customCategories, profile, notifications, themeId, background,
-    syncMeta, setSyncMeta, replaceAll,
+    syncMeta, setSyncMeta, setSyncError, replaceAll,
   } = useAppState();
+  const online = useOnline();
+  /** `false` = definitely offline; `null`/`true` are treated as online. */
+  const isOffline = online === false;
 
-  const uid = user && !isGuest ? user.uid : null;
+  const username = user && !isGuest ? user.key : null;
 
-  // Latest slices for async handlers (avoids stale closures).
+  // Latest slices + sync meta for async handlers (avoids stale closures).
   const snap = useRef<Snapshot>({
     tasks, notes, templates, customCategories, profile, notifications,
     theme: themeId, background, sync: syncMeta,
@@ -35,62 +67,157 @@ export function useSync() {
     tasks, notes, templates, customCategories, profile, notifications,
     theme: themeId, background, sync: syncMeta,
   };
+  // Synchronous mirror of the persisted `dirty` flag — the state version lags
+  // one render behind, and the pull/change effects need it immediately.
+  const dirtyRef = useRef(syncMeta.dirty);
+  dirtyRef.current = syncMeta.dirty;
 
-  const pulledFor = useRef<string | null>(null);
   const pulling = useRef(false);
+  /** True while a local change is OUR OWN adopt (replaceAll), not a user edit. */
+  const ourWrite = useRef(false);
+  /** Username the change-detector baseline was established for. */
+  const baselineUser = useRef<string | null>(null);
+  /** Serialized data deps from the last accounted-for render. */
+  const lastKey = useRef('');
+  /** Handle of the pending debounced push. */
+  const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Bumped on foreground so the pull effect re-runs (multi-device refresh). */
-  const [foregroundTick, setForegroundTick] = useState(0);
+  const [retryTick, setRetryTick] = useState(0);
 
-  // Pull / first-sync once per uid (on launch + when the user signs in).
+  // Pull / first-sync. Re-runs on username change, connectivity regain
+  // (isOffline flips), and foreground; gated so nothing hits the network
+  // while offline.
   useEffect(() => {
-    if (!uid || pulling.current || pulledFor.current === uid) return;
-    pulledFor.current = uid;
+    if (!username || !db || isOffline || pulling.current) return;
     pulling.current = true;
+    setSyncError(null); // a fresh attempt clears the previous failure
     (async () => {
+      // Serialized data as of the render this pull started. Compared against
+      // the LATEST render's data at resolve — NOT the snapshot object, which
+      // is fresh every render: an object compare would flag any unrelated
+      // re-render (NetInfo, toast) as "unsynced" and a fresh device would
+      // clobber the remote instead of adopting it.
+      const beforeKey = JSON.stringify([tasks, notes, templates, customCategories, profile, notifications, themeId, background]);
       try {
-        const remote = await pullSnapshot(uid);
+        const remote = await pullSnapshot(username);
         const localT = snap.current.sync.syncedAt ?? 0;
+        // An edit committed mid-pull (its dirty set via effect, not yet
+        // flushed) is caught by the serialized-key change.
+        const hasUnsynced =
+          dirtyRef.current ||
+          snap.current.sync.dirty ||
+          JSON.stringify([
+            snap.current.tasks, snap.current.notes, snap.current.templates,
+            snap.current.customCategories, snap.current.profile, snap.current.notifications,
+            snap.current.theme, snap.current.background,
+          ]) !== beforeKey;
+
         if (!remote) {
-          await pushSnapshot(uid, snap.current);
-          setSyncMeta({ syncedAt: Date.now() });
+          // No cloud data yet → first sync: push local.
+          const t = await pushSnapshot(username, snap.current);
+          dirtyRef.current = false;
+          setSyncMeta({ syncedAt: t, dirty: false });
         } else if (remote.updatedAt > localT) {
-          replaceAll(remote.snapshot);
-          setSyncMeta({ syncedAt: remote.updatedAt });
-        } else {
-          await pushSnapshot(uid, snap.current);
-          setSyncMeta({ syncedAt: Date.now() });
+          // Remote is newer.
+          if (hasUnsynced) {
+            // Local edits were never pushed — local wins the whole-doc race.
+            const t = await pushSnapshot(username, snap.current);
+            dirtyRef.current = false;
+            setSyncMeta({ syncedAt: t, dirty: false });
+          } else {
+            ourWrite.current = true;
+            replaceAll(remote.snapshot);
+            setSyncMeta({ syncedAt: remote.updatedAt, dirty: false });
+          }
+        } else if (hasUnsynced) {
+          // Remote same-or-older but we have unsynced edits → push them.
+          const t = await pushSnapshot(username, snap.current);
+          dirtyRef.current = false;
+          setSyncMeta({ syncedAt: t, dirty: false });
         }
-      } catch {
-        // Offline / rules not deployed yet — retry on next change or launch.
+        // else: remote <= localT and nothing unsynced — already in sync.
+        // Deliberately no-op: adopting our own just-pushed doc would echo.
+      } catch (e) {
+        // Offline / rules not deployed / transient — the reconnect and
+        // foreground triggers below retry. Surfaced so a failing sync is
+        // diagnosable instead of looking like "data was never saved".
+        console.warn('[sync] pull failed:', e);
+        setSyncError(syncErrorLabel(e));
       } finally {
         pulling.current = false;
       }
     })();
-  }, [uid, foregroundTick, replaceAll, setSyncMeta]);
+  }, [username, isOffline, retryTick, replaceAll, setSyncMeta]);
 
-  // Debounced push on every local change (only while a real account is active).
+  // Local-change detection + debounced push. The baseline/user split means a
+  // mount or sign-in is not treated as an edit (a fresh device must adopt,
+  // not clobber); any later data-dep change marks `dirty` and schedules a push.
   useEffect(() => {
-    if (!uid) return;
-    const t = setTimeout(async () => {
+    // Debounce + stale-account guard: drop any push still pending from the
+    // previous run (previous edit, or a different signed-in account).
+    if (pushTimer.current) {
+      clearTimeout(pushTimer.current);
+      pushTimer.current = null;
+    }
+    // Our own adopt (replaceAll) — record the new baseline, not an edit.
+    if (ourWrite.current) {
+      ourWrite.current = false;
+      lastKey.current = JSON.stringify([tasks, notes, templates, customCategories, profile, notifications, themeId, background]);
+      return;
+    }
+
+    const key = JSON.stringify([tasks, notes, templates, customCategories, profile, notifications, themeId, background]);
+    if (baselineUser.current !== username) {
+      // First run for this account: baseline only.
+      baselineUser.current = username;
+      lastKey.current = key;
+      return;
+    }
+    if (lastKey.current !== key) {
+      // A real local change → mark dirty (persists to SQLite, so offline edits
+      // survive a restart) and push below.
+      lastKey.current = key;
+      dirtyRef.current = true;
+      setSyncMeta({ syncedAt: snap.current.sync.syncedAt, dirty: true });
+    }
+
+    // (Re)schedule a push whenever there is unsynced work. Also reached via
+    // the reconnect/foreground deps below, so a failed offline push retries
+    // without needing another user edit.
+    if (!username || !db || isOffline || !dirtyRef.current) return;
+    pushTimer.current = setTimeout(async () => {
+      pushTimer.current = null;
+      if (!dirtyRef.current) return; // the pull already synced it
       try {
-        await pushSnapshot(uid, snap.current);
-        setSyncMeta({ syncedAt: Date.now() });
-      } catch {
-        // Offline — nothing to do; the next change retries.
+        const t = await pushSnapshot(username, snap.current);
+        dirtyRef.current = false;
+        setSyncMeta({ syncedAt: t, dirty: false });
+        setSyncError(null);
+      } catch (e) {
+        // Offline — stays dirty; the reconnect/foreground re-runs retry.
+        console.warn('[sync] push failed:', e);
+        setSyncError(syncErrorLabel(e));
       }
     }, 800);
-    return () => clearTimeout(t);
-  }, [tasks, notes, templates, customCategories, profile, notifications, themeId, background, uid, setSyncMeta]);
+  }, [username, isOffline, retryTick, tasks, notes, templates, customCategories, profile, notifications, themeId, background, setSyncMeta]);
 
   // Foreground re-check: pull again so changes made on another device appear
   // without a full restart (reconciliation is last-write-wins, so safe).
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active' || !uid) return;
-      setForegroundTick((t) => t + 1); // re-runs the pull effect
+      if (state !== 'active' || !username) return;
+      setRetryTick((t) => t + 1); // re-runs pull + re-arms any dirty push
     });
     return () => sub.remove();
-  }, [uid]);
+  }, [username]);
+
+  // Clear a pending push on unmount so it can't fire for a stale account.
+  useEffect(
+    () => () => {
+      if (pushTimer.current) clearTimeout(pushTimer.current);
+    },
+    [],
+  );
 }
 
 /** Mount point — renders nothing, just runs the sync lifecycle. */

@@ -1,14 +1,16 @@
 /**
- * Firestore sync (client SDK): one document per user —
- * `users/{uid}/data = { snapshot, updatedAt }`. The snapshot mirrors the
- * local SQLite Snapshot shape, so a full push/pull round-trips everything.
+ * Firestore sync (client SDK): one document per account —
+ * `users/{username} = { snapshot, updatedAt, passwordHash, createdAt }`. The
+ * account doc holds the password hash (created by the auth hook) plus the full
+ * data snapshot, so a single doc round-trips everything.
  *
  * Conflict policy v1: last-write-wins by `updatedAt` (whole doc). The sync
  * hook reconciles: a device that never synced pulls the account's cloud data
  * instead of clobbering it.
  *
- * Security: Firestore rules must restrict every path to `request.auth.uid`
- * (see firestore.rules). This code never touches the Admin SDK.
+ * Security: there is no Firebase Auth, so rules cannot verify identity —
+ * the app's security model is the Firestore rules file (see firestore.rules).
+ * This code never touches the Admin SDK.
  */
 import { doc, getDoc, setDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
@@ -20,19 +22,34 @@ export interface RemoteData {
   updatedAt: number;
 }
 
-/** Push the full snapshot to the user's data doc. */
-export async function pushSnapshot(uid: string, snapshot: Snapshot): Promise<void> {
+/**
+ * Push the full snapshot to the user's data doc; returns the doc's NEW
+ * server `updatedAt` (epoch ms).
+ *
+ * The snapshot is JSON-round-tripped to strip `undefined` field values —
+ * optional task fields (mark/mood/progress/…) hold `undefined` in memory, and
+ * Firestore's validator throws on any `undefined` value, which would have made
+ * every push fail silently.
+ */
+export async function pushSnapshot(username: string, snapshot: Snapshot): Promise<number> {
   if (!db) throw new Error('Firestore is not configured');
-  await setDoc(doc(db, 'users', uid, 'data'), {
-    snapshot,
+  const ref = doc(db, 'users', username);
+  await setDoc(ref, {
+    snapshot: JSON.parse(JSON.stringify(snapshot)),
     updatedAt: serverTimestamp(),
-  });
+  }, { merge: true });
+  // setDoc doesn't return the write result in the modular SDK, so read the
+  // server timestamp back — syncedAt must come from the same clock Firestore
+  // uses for the conflict comparison, or the device's own writes look "newer".
+  const back = await getDoc(ref);
+  const updatedAt = (back.data() as { updatedAt?: Timestamp } | undefined)?.updatedAt;
+  return updatedAt?.toMillis?.() ?? Date.now();
 }
 
 /** Fetch the user's data doc; null when it doesn't exist (never synced). */
-export async function pullSnapshot(uid: string): Promise<RemoteData | null> {
+export async function pullSnapshot(username: string): Promise<RemoteData | null> {
   if (!db) return null;
-  const snap = await getDoc(doc(db, 'users', uid, 'data'));
+  const snap = await getDoc(doc(db, 'users', username));
   if (!snap.exists()) return null;
 
   const data = snap.data() as { snapshot?: unknown; updatedAt?: Timestamp };

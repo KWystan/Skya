@@ -13,7 +13,7 @@ import { ProgressPie } from './progress-pie';
 import { MarkPickerModal, type MarkPatch } from './mark-picker-modal';
 
 export function TaskMark({ task }: { task: Task }) {
-  const { updateTaskMark, catStyle } = useAppState();
+  const { updateTaskMark, catStyle, selectedK } = useAppState();
   const [open, setOpen] = useState(false);
   const c = catStyle(task.cat);
 
@@ -37,7 +37,7 @@ export function TaskMark({ task }: { task: Task }) {
           <ProgressPie
             color={c.color}
             filled={task.progress ?? PROGRESS_BY_PRIORITY[task.priority]}
-            done={task.done}
+            done={task.doneOn.includes(selectedK)}
           />
         )}
       </Pressable>

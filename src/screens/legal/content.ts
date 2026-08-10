@@ -56,21 +56,9 @@ export const PRIVACY_DOC: LegalDoc = {
       ],
     },
     {
-      heading: '6. Children’s privacy',
-      paragraphs: [
-        'The App does not collect data from anyone, including children, and contains no features designed to obtain personal information from minors.',
-      ],
-    },
-    {
-      heading: '7. Changes to this policy',
+      heading: '6. Changes to this policy',
       paragraphs: [
         'We may update this policy from time to time. The “Last updated” date will always reflect the latest revision.',
-      ],
-    },
-    {
-      heading: '8. Contact',
-      paragraphs: [
-        'If you have questions about this policy, please contact us at privacy@to-do-list.app (placeholder).',
       ],
     },
   ],
@@ -134,12 +122,6 @@ export const TERMS_DOC: LegalDoc = {
       heading: '9. Governance',
       paragraphs: [
         'These terms are governed by the laws of your local jurisdiction for any matters not directly preempted by applicable law.',
-      ],
-    },
-    {
-      heading: '10. Contact',
-      paragraphs: [
-        'Questions about these terms? You may reach us at legal@to-do-list.app (placeholder).',
       ],
     },
   ],

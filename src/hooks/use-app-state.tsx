@@ -106,7 +106,7 @@ interface AppStateValue {
   editingTask: Task | null;
   /** Task shown in the detail modal (null = closed). */
   detailTask: Task | null;
-  /** Account identity (name / avatar / status) — in-memory only. */
+  /** Personal label (name + emoji avatar) — charm, not account identity. */
   profile: ProfileSettings;
   /** Notification preferences (digest, reminders, quiet hours, lead time). */
   notifications: NotificationPrefs;
@@ -124,6 +124,10 @@ interface AppStateValue {
   syncMeta: SyncMeta;
   /** Update the cloud-sync bookkeeping (persists). */
   setSyncMeta(meta: SyncMeta): void;
+  /** Last cloud-sync failure, human-readable; null when healthy/never failed. Transient (never persisted/synced). */
+  syncError: string | null;
+  /** Set or clear the sync-failure message. */
+  setSyncError(err: string | null): void;
   /** Replace every data slice from a remote snapshot (pull side of sync). */
   replaceAll(snapshot: Snapshot): void;
 
@@ -138,7 +142,9 @@ interface AppStateValue {
   addTask(input: AddTaskInput): boolean;
   editTask(id: string, input: AddTaskInput): boolean;
   deleteTask(id: string): void;
-  toggleTask(id: string): void;
+  /** Toggle completion for a single day (defaults to the selected date) —
+   * done is per-day, so recurring tasks keep their other occurrences. */
+  toggleTask(id: string, k?: string): void;
   addNote(input: AddNoteInput): boolean;
   toggleNoteDone(id: string): void;
   deleteNote(id: string): void;
@@ -197,16 +203,37 @@ const MAX_TITLE = 120;
 const INITIAL = hydrateAll();
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
-  const today = useMemo(() => {
+  const [today, setToday] = useState<Date>(() => {
     const n = new Date();
     n.setHours(12, 0, 0, 0);
     return n;
-  }, []);
+  });
   const todayK = keyOf(today);
 
   const [selectedK, setSelectedK] = useState(todayK);
   const [viewY, setViewY] = useState(today.getFullYear());
   const [viewM, setViewM] = useState(today.getMonth());
+
+  // Day rollover: "today" is frozen at launch, so an app kept open across
+  // midnight (or a stale hot-reload) would keep yesterday's week group — e.g.
+  // Sunday → Monday. Every minute, if the real calendar day changed, roll
+  // today and pull the selection along when it was sitting on the old today
+  // (the week strip then advances to the new week automatically).
+  useEffect(() => {
+    const t = setInterval(() => {
+      const n = new Date();
+      n.setHours(12, 0, 0, 0);
+      const nk = keyOf(n);
+      if (nk === todayK) return;
+      setToday(n);
+      if (selectedK === todayK) {
+        setSelectedK(nk);
+        setViewY(n.getFullYear());
+        setViewM(n.getMonth());
+      }
+    }, 60_000);
+    return () => clearInterval(t);
+  }, [todayK, selectedK]);
   const [tasks, setTasks] = useState<Task[]>(INITIAL.tasks);
   const [notes, setNotes] = useState<Note[]>(INITIAL.notes);
   const [templates, setTemplates] = useState<TaskTemplate[]>(INITIAL.templates);
@@ -216,6 +243,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [themeId, setThemeId] = useState<ThemeId>(INITIAL.theme);
   const [background, setBackgroundState] = useState<string | null>(INITIAL.background);
   const [syncMeta, setSyncMeta] = useState<SyncMeta>(INITIAL.sync);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ open: boolean; task: Task | null }>({ open: false, task: null });
   const [detailTask, setDetailTask] = useState<Task | null>(null);
@@ -307,7 +335,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         start: input.start,
         end: input.end,
         priority: input.priority,
-        done: false,
+        doneOn: [],
         time: input.time ?? null,
         duration: input.duration ?? DEFAULT_DURATION,
         reminder: input.reminder ?? false,
@@ -377,9 +405,22 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setTasks((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const toggleTask = useCallback((id: string) => {
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
-  }, []);
+  /** Toggle completion for one day (defaults to the selected date). */
+  const toggleTask = useCallback(
+    (id: string, k?: string) => {
+      const day = k ?? selectedK;
+      setTasks((prev) =>
+        prev.map((t) => {
+          if (t.id !== id) return t;
+          const doneOn = t.doneOn.includes(day)
+            ? t.doneOn.filter((d) => d !== day)
+            : [...t.doneOn, day];
+          return { ...t, doneOn };
+        }),
+      );
+    },
+    [selectedK],
+  );
 
   const addNote = useCallback(
     (input: AddNoteInput): boolean => {
@@ -729,8 +770,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   /**
    * Replace every data slice from a remote (cloud) snapshot — the pull side
-   * of sync. The uid/cat counters stay monotonic (remote ids are always
-   * lower than what this device has already minted), so no collision risk.
+   * of sync. The id counters are reseeded past the adopted set: the remote may
+   * carry higher `u{n}`/`c{n}` sequences than this device has minted, and a
+   * fresh device must never mint a colliding id next (custom-category ids are
+   * bare `c{n}` and collide as a SQLite PRIMARY KEY).
    */
   const replaceAll = useCallback((s: Snapshot) => {
     setTasks(s.tasks);
@@ -741,6 +784,24 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setNotifications(s.notifications);
     setThemeId(s.theme);
     setBackgroundState(s.background ?? null);
+    // Highest numeric sequence across the adopted ids, per prefix.
+    const seq = (ids: string[], prefix: string) => {
+      let max = 0;
+      for (const id of ids) {
+        if (!id.startsWith(prefix)) continue;
+        const n = parseInt(id.slice(prefix.length), 10);
+        if (!Number.isNaN(n)) max = Math.max(max, n);
+      }
+      return max;
+    };
+    const allIds = [...s.tasks, ...s.notes, ...s.templates].map((x) => x.id);
+    uidRef.current = Math.max(
+      uidRef.current,
+      seq(allIds, 'u') + 1,
+      seq(allIds, 'n') + 1,
+      seq(allIds, 't') + 1,
+    );
+    catRef.current = Math.max(catRef.current, seq(s.customCategories.map((c) => c.id), 'c') + 1);
     setSyncMeta(s.sync);
   }, []);
 
@@ -789,6 +850,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setBackground,
       syncMeta,
       setSyncMeta,
+      syncError,
+      setSyncError,
       replaceAll,
       selectDate,
       changeMonth,
@@ -834,7 +897,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [
       selected, selectedK, todayK, viewY, viewM, monthEvents, tasks, notes, templates, customCategories, categories,
       toast, sheetOpen, editingTask, detailTask, profile, notifications, themeId, theme, setTheme, background, setBackground,
-      syncMeta, setSyncMeta, replaceAll,
+      syncMeta, setSyncMeta, syncError, setSyncError, replaceAll,
       selectDate, changeMonth, changeWeek, jumpToday, setViewMonth, calendarView, setCalendarView, addTask, editTask, deleteTask, toggleTask, addNote,
       toggleNoteDone, deleteNote, addTemplate, deleteTemplate, applyTemplateToDay, applyTemplateAsNote,
       addCategory, catStyle, dotsFor, covering, showToast, openSheet, openEditTask, closeSheet,

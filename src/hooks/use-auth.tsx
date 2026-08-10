@@ -1,129 +1,132 @@
 /**
- * Auth context: guest → account flow.
+ * Auth context: guest → account flow, backed by Firestore documents only.
  *
- * - On launch the app silently signs in an ANONYMOUS user (the "guest
- *   account") — the app is fully functional and 100% local while guest.
- * - Sign-in/sign-up with email+password LINKS the credential to the
- *   anonymous session, so the UID (and any cloud data) never changes. If the
- *   email already has an account, linking fails with EMAIL_EXISTS and we
- *   fall back to a plain sign-in.
- * - Google sign-in is frontend-only for now: the provider exposes
- *   `linkWithGoogle(idToken)` and the login screen owns the OAuth prompt
- *   (the Google button only mounts once client IDs are configured).
- * - Logout signs out — Firebase then fires an anonymous sign-in again, so
- *   the user lands back in guest mode with local data untouched.
+ * - No Firebase Auth, no email, no OAuth. Accounts are plain Firestore docs:
+ *   `users/{username} = { passwordHash, createdAt, ... }` — only a salted hash
+ *   of the password is stored, never the plaintext.
+ * - Signing in looks up the username document. Missing doc → create the
+ *   account (first use). Existing doc → compare the stored password.
+ * - The signed-in username persists in AsyncStorage so the session survives
+ *   restarts; logOut clears it.
+ * - Guests (not signed in) never sync — the app is 100% local until the user
+ *   signs in.
  *
  * Everything is guarded by `firebaseReady` — without env config the app
  * simply stays local and `user` stays null.
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import {
-  EmailAuthProvider,
-  GoogleAuthProvider,
-  linkWithCredential,
-  onAuthStateChanged,
-  signInAnonymously,
-  signInWithCredential,
-  signInWithEmailAndPassword,
-  signOut,
-  type AuthError,
-  type User,
-} from 'firebase/auth';
-import { auth, firebaseReady } from '@/utils/firebase';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Crypto from 'expo-crypto';
+import { deleteField, doc, getDoc, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { db, firebaseReady } from '@/utils/firebase';
+
+/** Where the active username is persisted across launches. */
+const SESSION_KEY = 'auth.username';
+
+export interface AuthUser {
+  /** The username as typed at sign-in (display form). */
+  username: string;
+  /** Lowercased username — the Firestore document id. */
+  key: string;
+}
 
 interface AuthValue {
-  /** Signed-in Firebase user (anonymous guest or real account); null when offline/unconfigured. */
-  user: User | null;
-  /** True when signed in but still anonymous (guest mode). */
+  /** Signed-in user (a Firestore account); null when offline/unconfigured/guest. */
+  user: AuthUser | null;
+  /** True when no account is active (guest mode). */
   isGuest: boolean;
-  /** Auth engine ready (config present); false → UI shows the local-only state. */
+  /** Firestore configured (env present); false → UI shows the local-only state. */
   ready: boolean;
   /** Sign-in attempt in flight. */
   busy: boolean;
   /** Human-readable error from the last attempt. */
   error: string | null;
-  /** Sign in / create an account with email+password. Returns error string or null. */
-  signInWithEmail(email: string, password: string): Promise<string | null>;
-  /** Link/sign in with a Google id token (token comes from the login screen's OAuth flow). */
-  linkWithGoogle(idToken: string): Promise<string | null>;
-  /** Sign out → back to anonymous guest. */
+  /** Sign in or create an account with username+password. Returns error string or null. */
+  signInWithUsername(username: string, password: string): Promise<string | null>;
+  /** Sign out → back to guest. */
   logOut(): Promise<void>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
 
+/** Normalize a username to its Firestore document id. */
+export function usernameKey(username: string): string {
+  return username.trim().toLowerCase();
+}
+
+/**
+ * One-way credential hash for storage — never write the plaintext password.
+ * Salted with the username (the doc id): deterministic per account, and it
+ * keeps identical passwords from hashing identically across users. Client-side
+ * SHA-256 is hygiene, not real password security (rules are open) — its job is
+ * just to keep the credential itself out of the readable doc.
+ */
+async function passwordHash(username: string, password: string): Promise<string> {
+  return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${username}\n${password}`);
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Silent guest session on launch.
+  // Restore the last signed-in username on launch.
   useEffect(() => {
-    if (!firebaseReady || !auth) return;
-    const unsub = onAuthStateChanged(auth, (u) => setUser(u));
-    signInAnonymously(auth).catch(() => {
-      // Offline / disabled anonymous auth → stay fully local.
-    });
-    return unsub;
+    AsyncStorage.getItem(SESSION_KEY)
+      .then((key) => {
+        if (!key) return;
+        setUser({ username: key, key });
+      })
+      .catch(() => {
+        // Corrupt storage — start as guest.
+      });
   }, []);
 
-  const signInWithEmail = async (email: string, password: string): Promise<string | null> => {
-    if (!firebaseReady || !auth) return 'Cloud sync is not configured.';
+  const signInWithUsername = async (rawUsername: string, password: string): Promise<string | null> => {
+    if (!firebaseReady || !db) return 'Cloud sync is not configured.';
+    const username = rawUsername.trim();
+    const key = usernameKey(username);
     setBusy(true);
     setError(null);
     try {
-      const cur = auth.currentUser;
-      if (cur?.isAnonymous) {
-        try {
-          await linkWithCredential(cur, EmailAuthProvider.credential(email, password));
-        } catch (e) {
-          const code = (e as AuthError).code;
-          if (code !== 'auth/email-already-in-use') throw e;
-          // Email already has an account → plain sign-in (replaces the guest session).
-          await signInWithEmailAndPassword(auth, email, password);
-        }
-      } else {
-        await signInWithEmailAndPassword(auth, email, password);
+      const ref = doc(db, 'users', key);
+      const snap = await getDoc(ref);
+      const hash = await passwordHash(key, password);
+      if (!snap.exists()) {
+        // First use of this username → create the account.
+        await setDoc(ref, { passwordHash: hash, createdAt: serverTimestamp() });
+      } else if (snap.data()?.passwordHash !== hash) {
+        // Pre-hash accounts store the plaintext in `password` — upgrade in
+        // place on a successful match so the credential stops sitting in the
+        // doc after one sign-in.
+        const stored = snap.data() as Record<string, unknown> | undefined;
+        if (stored?.password !== password) return 'Incorrect password. Try again.';
+        await updateDoc(ref, { passwordHash: hash, password: deleteField() });
       }
+      await AsyncStorage.setItem(SESSION_KEY, key);
+      setUser({ username, key });
       return null;
     } catch (e) {
-      return emailErrorLabel((e as AuthError).code);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const linkWithGoogle = async (idToken: string): Promise<string | null> => {
-    if (!firebaseReady || !auth?.currentUser) return 'Cloud sync is not configured.';
-    setBusy(true);
-    setError(null);
-    try {
-      const cred = GoogleAuthProvider.credential(idToken);
-      const cur = auth.currentUser;
-      await (cur.isAnonymous ? linkWithCredential(cur, cred) : signInWithCredential(auth, cred));
-      return null;
-    } catch (e) {
-      return googleErrorLabel((e as AuthError).code);
+      return networkLabel(e);
     } finally {
       setBusy(false);
     }
   };
 
   const logOut = async (): Promise<void> => {
-    if (!auth) return;
-    await signOut(auth);
+    await AsyncStorage.removeItem(SESSION_KEY).catch(() => {});
+    setUser(null);
   };
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        isGuest: !!user?.isAnonymous,
+        isGuest: !user,
         ready: firebaseReady,
         busy,
         error,
-        signInWithEmail,
-        linkWithGoogle,
+        signInWithUsername,
         logOut,
       }}
     >
@@ -138,29 +141,9 @@ export function useAuth(): AuthValue {
   return ctx;
 }
 
-/** Firebase auth error code → friendly label. */
-function emailErrorLabel(code: string): string {
-  switch (code) {
-    case 'auth/invalid-email':
-      return 'That email address doesn’t look right.';
-    case 'auth/weak-password':
-      return 'Password must be at least 6 characters.';
-    case 'auth/wrong-password':
-      return 'Incorrect password. Try again.';
-    case 'auth/user-not-found':
-      return 'No account found for that email — create one instead.';
-    case 'auth/too-many-requests':
-      return 'Too many attempts — wait a moment and try again.';
-    case 'auth/network-request-failed':
-      return 'No connection — check your network and try again.';
-    default:
-      return code.replace('auth/', '').replace(/-/g, ' ');
-  }
-}
-
-function googleErrorLabel(code: string): string {
-  if (code === 'auth/account-exists-with-different-credential') {
-    return 'An account already exists for this email with a different sign-in method.';
-  }
-  return emailErrorLabel(code);
+/** Friendly label for Firestore/network failures. */
+function networkLabel(e: unknown): string {
+  const code = (e as { code?: string }).code;
+  if (code === 'permission-denied') return 'Cloud access is blocked — check the Firestore rules.';
+  return 'No connection — check your network and try again.';
 }

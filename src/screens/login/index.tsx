@@ -1,44 +1,54 @@
 /**
  * Sign-in / account screen. Guests (anonymous) land here from Profile —
- * "Sign in to sync across devices". Email+password creates or signs into an
- * account. Google sign-in is frontend-only for now: the button only mounts
- * once the platform client IDs are configured in `.env`, and it owns the
- * expo-auth-session OAuth flow (token → `linkWithGoogle`).
+ * "Sign in to sync across devices". A free-form username + password creates
+ * or signs into an account. The password field shows a live strength
+ * checklist as you type.
  *
- * Success links the credential to the current anonymous session (UID never
- * changes), then this screen pops back to Profile.
+ * Success stores the session locally and pops back to Profile; the sync hook
+ * then pulls or pushes that account's snapshot.
  */
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Google from 'expo-auth-session/providers/google';
 import { Header, Text, TextInput } from '@/components/text';
 import { useAppState } from '@/hooks/use-app-state';
 import { useAuth } from '@/hooks/use-auth';
-import { googleClientIds } from '@/utils/firebase';
+import { useOnline } from '@/hooks/use-online';
 import { C } from '@/utils/colors';
+import { hexA } from '@/utils/theme';
 import { Gradient } from '@/components/gradient';
 import { Icon } from '@/components/icon';
 
-/** Google is usable only when the client IDs for this platform are set. */
-const googleReady =
-  Boolean(googleClientIds.web) &&
-  (Platform.OS === 'android'
-    ? Boolean(googleClientIds.android)
-    : Platform.OS === 'ios'
-      ? Boolean(googleClientIds.ios)
-      : true);
+/** Free-form username: 3–30 chars, letters/numbers/dots/dashes/underscores. */
+const USERNAME_RE = /^[A-Za-z0-9._-]{3,30}$/;
+
+/** Password strength rules — each shows a live ✓/✗ in the checklist. */
+const PASSWORD_RULES = [
+  { label: 'At least 8 characters', ok: (p: string) => p.length >= 8 },
+  { label: 'One uppercase letter (A–Z)', ok: (p: string) => /[A-Z]/.test(p) },
+  { label: 'One lowercase letter (a–z)', ok: (p: string) => /[a-z]/.test(p) },
+  { label: 'One number (0–9)', ok: (p: string) => /[0-9]/.test(p) },
+  { label: 'One special character (!@#$%…)', ok: (p: string) => /[^A-Za-z0-9]/.test(p) },
+] as const;
+
+/** Strong-password regex used for the final submit gate. */
+const PASSWORD_RE = /^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,}$/;
 
 export function LoginScreen() {
-  const { user, isGuest, busy, error, ready, signInWithEmail, linkWithGoogle } = useAuth();
+  const { user, isGuest, busy, error, ready, signInWithUsername } = useAuth();
   const { theme } = useAppState();
+  const online = useOnline();
+  const offline = online === false;
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
+
+  const usernameOk = USERNAME_RE.test(username.trim());
+  const passwordOk = PASSWORD_RE.test(password);
 
   // Success = a real (non-guest) account is active.
   useEffect(() => {
@@ -46,12 +56,20 @@ export function LoginScreen() {
   }, [user, isGuest, router]);
 
   const submit = async () => {
-    if (!email.trim() || !password) {
-      setLocalError('Enter your email and password.');
+    if (offline) {
+      setLocalError('No internet connection — sign-in needs to be online. Check your connection and try again.');
+      return;
+    }
+    if (!usernameOk) {
+      setLocalError('Username needs 3–30 characters — letters, numbers, dots, dashes or underscores only.');
+      return;
+    }
+    if (!passwordOk) {
+      setLocalError('Password must pass every check below.');
       return;
     }
     setLocalError(null);
-    const err = await signInWithEmail(email.trim(), password);
+    const err = await signInWithUsername(username.trim(), password);
     if (err) setLocalError(err);
   };
 
@@ -59,7 +77,8 @@ export function LoginScreen() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
-      <View className="flex-1" style={{ paddingTop: insets.top + 12 }}>
+      {/* Solid card background — same as the create-task sheet. */}
+      <View className="flex-1" style={{ paddingTop: insets.top + 12, backgroundColor: theme.card }}>
         {/* Header */}
         <View className="flex-row items-center px-4 pb-2">
           <Pressable
@@ -94,26 +113,37 @@ export function LoginScreen() {
             </View>
           )}
 
+          {offline && (
+            <View className="rounded-2xl p-3 mt-5 bg-rose-100">
+              <Text className="text-[12px] font-bold text-rose-600">
+                You're offline — signing in needs an internet connection. Reconnect and try again.
+              </Text>
+            </View>
+          )}
+
           <TextInput
-            value={email}
-            onChangeText={setEmail}
-            placeholder="Email"
+            value={username}
+            onChangeText={setUsername}
+            placeholder="Username"
             placeholderTextColor={C.slate400}
             autoCapitalize="none"
             autoCorrect={false}
-            keyboardType="email-address"
-            accessibilityLabel="Email"
-            className="text-[15px] font-medium text-slate-800 bg-white rounded-2xl px-4 py-3.5 mt-5"
+            accessibilityLabel="Username"
+            className="text-[15px] font-medium text-slate-800 rounded-2xl px-4 py-3.5 mt-5"
+            style={{ backgroundColor: theme.surface, borderWidth: 1, borderColor: hexA(theme.border, 0.5) }}
           />
           <TextInput
             value={password}
             onChangeText={setPassword}
-            placeholder="Password (min. 6 characters)"
+            placeholder="Password"
             placeholderTextColor={C.slate400}
             secureTextEntry
             accessibilityLabel="Password"
             className="text-[15px] font-medium text-slate-800 rounded-2xl px-4 py-3.5 mt-3"
+            style={{ backgroundColor: theme.surface, borderWidth: 1, borderColor: hexA(theme.border, 0.5) }}
           />
+
+          {password.length > 0 && <PasswordChecklist password={password} />}
 
           {shownError && (
             <Text className="text-[12px] font-bold text-rose-500 mt-3">{shownError}</Text>
@@ -133,17 +163,6 @@ export function LoginScreen() {
             </Gradient>
           </Pressable>
 
-          {googleReady && (
-            <>
-              <View className="flex-row items-center gap-3 my-5">
-                <View className="flex-1 h-px bg-slate-200" />
-                <Text className="text-[11px] font-bold text-slate-400">OR</Text>
-                <View className="flex-1 h-px bg-slate-200" />
-              </View>
-              <GoogleSignInButton onToken={linkWithGoogle} busy={busy} />
-            </>
-          )}
-
           <Text className="text-center text-[11px] font-semibold text-slate-400 mt-6 leading-[17px]">
             Guest mode is always available — your data stays on this device
             until you sign in.
@@ -155,37 +174,43 @@ export function LoginScreen() {
 }
 
 /**
- * Google OAuth button. Only mounted when the platform client IDs exist, so
- * `useIdTokenAuthRequest` can never throw "androidClientId must be defined".
+ * Live password-format notifier: each rule flips to a green ✓ the moment it
+ * passes, so the user always knows whether the password is strong enough.
  */
-function GoogleSignInButton({
-  onToken,
-  busy,
-}: {
-  onToken(idToken: string): Promise<string | null>;
-  busy: boolean;
-}) {
-  const [request, response, prompt] = Google.useIdTokenAuthRequest({
-    webClientId: googleClientIds.web || undefined,
-    androidClientId: googleClientIds.android || undefined,
-    iosClientId: googleClientIds.ios || undefined,
-  });
-
-  useEffect(() => {
-    if (response?.type === 'success' && response.params?.id_token) {
-      onToken(response.params.id_token);
-    }
-  }, [response, onToken]);
-
+function PasswordChecklist({ password }: { password: string }) {
+  const { theme } = useAppState();
+  const allOk = PASSWORD_RULES.every((r) => r.ok(password));
   return (
-    <Pressable
-      onPress={() => prompt()}
-      disabled={!request || busy}
-      accessibilityRole="button"
-      accessibilityLabel="Continue with Google"
-      className="rounded-2xl bg-white border border-slate-200 py-3.5 flex-row items-center justify-center gap-2 active:opacity-80"
+    <View
+      className="rounded-2xl px-4 py-3 mt-3"
+      style={{
+        backgroundColor: theme.surface,
+        borderWidth: 1,
+        borderColor: allOk ? C.emerald400 : hexA(theme.border, 0.5),
+      }}
     >
-      <Text className="text-[15px] font-extrabold text-slate-700">Continue with Google</Text>
-    </Pressable>
+      <Text className="text-[11px] font-extrabold uppercase tracking-wide" style={{ color: allOk ? C.emerald400 : C.slate400 }}>
+        {allOk ? 'Strong password — looks good' : 'Password needs'}
+      </Text>
+      {PASSWORD_RULES.map((r) => {
+        const ok = r.ok(password);
+        return (
+          <View key={r.label} className="flex-row items-center gap-2 mt-1.5">
+            <Icon
+              name={ok ? 'check' : 'close'}
+              size={11}
+              color={ok ? C.emerald400 : C.slate400}
+              strokeWidth={3}
+            />
+            <Text
+              className="text-[12px] font-semibold"
+              style={{ color: ok ? C.slate700 : C.slate400, textDecorationLine: ok ? 'line-through' : 'none' }}
+            >
+              {r.label}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
   );
 }

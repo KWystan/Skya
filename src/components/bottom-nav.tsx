@@ -10,8 +10,8 @@ import { usePathname, useRootNavigationState, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';
 import { computeAlerts } from '@/utils/alerts';
+import { keyOf } from '@/utils/date';
 import { C } from '@/utils/colors';
-import { hexA } from '@/utils/theme';
 import { Gradient } from './gradient';
 import { Icon, type IconName } from './icon';
 
@@ -46,6 +46,20 @@ function BottomNavContent() {
     today.setHours(0, 0, 0, 0);
     return computeAlerts(tasks, notes, notifications, today, 1).length > 0;
   }, [tasks, notes, notifications, pathname]);
+
+  // Urgent count: undone High/Important tasks whose start date is today or
+  // earlier (overdue + today). Mirrors the Alerts screen's priority filter,
+  // narrowed to "needs attention right now".
+  const priorityCount = useMemo(() => {
+    if (pathname === '/edit-task') return 0;
+    const todayK = keyOf(new Date());
+    return tasks.filter(
+      (t) =>
+        (t.priority === 'high' || t.priority === 'important') &&
+        !t.doneOn.includes(t.start) &&
+        t.start <= todayK,
+    ).length;
+  }, [tasks, pathname]);
 
   if (pathname === '/edit-task' || pathname === '/privacy' || pathname === '/terms' || pathname === '/login') return null;
 
@@ -98,7 +112,8 @@ function BottomNavContent() {
           onPress={() => router.push('/alerts')}
           name="bell"
           label="Alerts"
-          badge={hasUpcoming}
+          badge={hasUpcoming && priorityCount === 0}
+          count={priorityCount}
         />
         <NavSlot
           active={pathname === '/profile'}
@@ -117,12 +132,15 @@ function NavSlot({
   name,
   label,
   badge,
+  count,
 }: {
   active: boolean;
   onPress(): void;
   name: IconName;
   label: string;
   badge?: boolean;
+  /** Urgent count shown as a pill (overrides the dot). */
+  count?: number;
 }) {
   const { theme } = useAppState();
   return (
@@ -134,20 +152,17 @@ function NavSlot({
       className="flex-1 items-center justify-center gap-0.5 py-1 active:scale-90"
     >
       <View className="relative">
-        {name === 'user' ? (
-          /* Profile icon: outline (not a solid blob) on a soft tinted circle
-             when active. */
-          <View
-            className="w-10 h-10 items-center justify-center rounded-full"
-            style={{ backgroundColor: active ? hexA(theme.primary, 0.12) : 'transparent' }}
-          >
-            <Icon name={name} size={19} color={active ? theme.primary : C.slate400} strokeWidth={2.2} />
+        <Icon name={name} size={22} color={active ? theme.primary : C.slate400} filled />
+        {count ? (
+          <View className="absolute -top-1.5 -right-3 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 border-2 border-white items-center justify-center">
+            <Text className="text-[9px] font-extrabold text-white leading-none">
+              {count > 9 ? '9+' : count}
+            </Text>
           </View>
         ) : (
-          <Icon name={name} size={22} color={active ? theme.primary : C.slate400} filled />
-        )}
-        {badge && (
-          <View className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500 border border-white" />
+          badge && (
+            <View className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500 border border-white" />
+          )
         )}
       </View>
       <Text

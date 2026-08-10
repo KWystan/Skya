@@ -18,7 +18,7 @@ import { Header, Text, TextInput } from '@/components/text';
 import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/use-app-state';
-import { keyOf, longWeekday, MONTHS, parseKey } from '@/utils/date';
+import { keyOf, longWeekday, MONTHS, parseKey, timeLabel12 } from '@/utils/date';
 import {
   DEFAULT_DURATION,
   NO_REPEAT,
@@ -119,7 +119,7 @@ export function TaskSheet() {
                 maxLength={120}
                 returnKeyType="done"
                 accessibilityLabel="Task title"
-                className="text-[17px] font-bold text-slate-800 px-1 py-6"
+                className="text-[19px] font-bold text-slate-800 px-1 py-6"
               />
               <Divider />
 
@@ -141,7 +141,7 @@ export function TaskSheet() {
                 <View className="w-7 items-center justify-center">
                   <Icon name="calendar" size={17} color={C.slate400} />
                 </View>
-                <Text className="flex-1 text-[15px] font-medium text-slate-800">{formatDateLabel(keyOf(start))}</Text>
+                <Text className="flex-1 text-[16px] font-medium text-slate-800">{formatDateLabel(keyOf(start))}</Text>
                 <Icon name="chevron-down" size={15} color={C.slate400} />
               </Pressable>
               <Divider />
@@ -154,7 +154,7 @@ export function TaskSheet() {
                   <Icon name="bell" size={17} color={C.slate400} />
                 </View>
                 <View className="flex-1 pr-1">
-                  <Text className="text-[15px] font-medium text-slate-800">Reminder</Text>
+                  <Text className="text-[16px] font-medium text-slate-800">Reminder</Text>
                   <Text className="text-[12px] font-normal text-slate-400 mt-0.5">
                     {reminder ? 'Remind me on the day' : 'Off'}
                   </Text>
@@ -178,12 +178,12 @@ export function TaskSheet() {
                 <View className="w-7 items-center justify-center">
                   <Icon name="clock" size={17} color={C.slate400} />
                 </View>
-                <Text className="flex-1 text-[15px] font-medium text-slate-800">Time</Text>
+                <Text className="flex-1 text-[16px] font-medium text-slate-800">Time</Text>
                 <Text
                   style={time ? { color: theme.textAccent } : undefined}
-                  className={`text-[13px] font-bold ${time ? '' : 'text-slate-400'}`}
+                  className={`text-[14px] font-bold ${time ? '' : 'text-slate-400'}`}
                 >
-                  {time ?? 'Set'}
+                  {time ? timeLabel12(time) : 'Set'}
                 </Text>
                 <Icon name="chevron-right" size={15} color={C.slate300} />
               </Pressable>
@@ -203,10 +203,10 @@ export function TaskSheet() {
                 <View className="w-7 items-center justify-center">
                   <Icon name="repeat" size={17} color={C.slate400} />
                 </View>
-                <Text className="flex-1 text-[15px] font-medium text-slate-800">Repeat</Text>
+                <Text className="flex-1 text-[16px] font-medium text-slate-800">Repeat</Text>
                 <Text
                   style={repeat.freq !== 'none' ? { color: theme.textAccent } : undefined}
-                  className={`text-[13px] font-bold text-right ${repeat.freq !== 'none' ? '' : 'text-slate-400'}`}
+                  className={`text-[14px] font-bold text-right ${repeat.freq !== 'none' ? '' : 'text-slate-400'}`}
                   numberOfLines={1}
                 >
                   {repeatLabelRule(repeat)}

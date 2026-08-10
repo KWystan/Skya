@@ -1,7 +1,8 @@
 /**
- * Profile & settings domain: account identity (name / avatar) and
- * notification preferences. All state lives in the AppState singleton and
- * persists to the local SQLite DB via @/utils/db (see use-app-state).
+ * Profile & settings domain: a light PERSONAL LABEL (display name + emoji
+ * avatar) and notification preferences. The label is charm, not identity —
+ * real account identity is the auth username. It syncs with the cloud
+ * snapshot but nothing else consumes it.
  */
 
 /* ── Account identity ─────────────────────────────────────────────────────── */
@@ -9,7 +10,7 @@
 import type { ThemeId } from './theme';
 
 export interface ProfileSettings {
-  /** Display name shown in the home greeting. */
+  /** Personal label (a nickname, not legal identity) — synced, optional. */
   name: string;
   /** Avatar emoji; empty string falls back to the name's initial. */
   avatar: string;
@@ -62,7 +63,7 @@ export const DEFAULT_PROFILE: ProfileSettings = {
 };
 
 export const DEFAULT_NOTIFICATIONS: NotificationPrefs = {
-  dailyDigest: false,
+  dailyDigest: true,
   taskReminders: true,
   noteNudges: true,
   quietHours: { enabled: false, start: '22:00', end: '07:00' },
@@ -75,9 +76,16 @@ export const DEFAULT_NOTIFICATIONS: NotificationPrefs = {
 export interface SyncMeta {
   /** Epoch ms of the last successful cloud write/read; null = never synced. */
   syncedAt: number | null;
+  /**
+   * True while local edits exist that haven't been pushed. Persisted with the
+   * snapshot so an offline edit survives a restart: on relaunch the sync hook
+   * sees `dirty` and pushes local before it could adopt a newer remote doc
+   * (never silently wiping unsynced work).
+   */
+  dirty: boolean;
 }
 
-export const DEFAULT_SYNC: SyncMeta = { syncedAt: null };
+export const DEFAULT_SYNC: SyncMeta = { syncedAt: null, dirty: false };
 
 /** Default theme id — the Sky palette is the app's default look. */
 export const DEFAULT_THEME: ThemeId = 'sky';

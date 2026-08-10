@@ -37,7 +37,8 @@ export type IconName =
   | 'minus'
   | 'moon'
   | 'sun'
-  | 'camera';
+  | 'camera'
+  | 'info';
 
 interface IconProps {
   name: IconName;
@@ -207,6 +208,13 @@ const PATHS: Record<IconName, ReactNode> = {
     <>
       <Path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
       <Circle cx={12} cy={13} r={4} />
+    </>
+  ),
+  info: (
+    <>
+      <Circle cx={12} cy={12} r={10} />
+      <Path d="M12 16v-4" />
+      <Path d="M12 8h.01" />
     </>
   ),
 };
