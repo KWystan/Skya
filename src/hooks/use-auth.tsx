@@ -17,7 +17,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
-import { deleteField, doc, getDoc, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { deleteDoc, deleteField, doc, getDoc, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db, firebaseReady } from '@/utils/firebase';
 
 /** Where the active username is persisted across launches. */
@@ -45,6 +45,13 @@ interface AuthValue {
   signInWithUsername(username: string, password: string): Promise<string | null>;
   /** Sign out → back to guest. */
   logOut(): Promise<void>;
+  /**
+   * Permanently delete the account: remove the `users/{username}` doc from
+   * Firestore, then sign out. Returns an error string (session kept, nothing
+   * deleted) or null on success. Deleting a nonexistent doc succeeds, so a
+   * stale/missing cloud doc is treated as deleted.
+   */
+  deleteAccount(): Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -118,6 +125,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
+  const deleteAccount = async (): Promise<string | null> => {
+    const current = user;
+    if (!current) return null;
+    if (!firebaseReady || !db) return 'Cloud sync is not configured.';
+    try {
+      // Firestore treats deleting a missing doc as a successful no-op, so a
+      // stale/missing account still resolves to "deleted".
+      await deleteDoc(doc(db, 'users', current.key));
+    } catch (e) {
+      // Cloud delete failed (offline / rules) — keep the session and local
+      // data so the user can retry; nothing was deleted.
+      return networkLabel(e);
+    }
+    await logOut();
+    return null;
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -128,6 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         error,
         signInWithUsername,
         logOut,
+        deleteAccount,
       }}
     >
       {children}

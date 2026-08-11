@@ -25,7 +25,7 @@
  *
  * Guests never sync — the app is 100% local until the user signs in.
  */
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { useAuth } from './use-auth';
 import { useAppState } from './use-app-state';
@@ -83,13 +83,19 @@ export function useSync() {
   const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Bumped on foreground so the pull effect re-runs (multi-device refresh). */
   const [retryTick, setRetryTick] = useState(0);
+  /** True while a pull attempt is in flight (drives the "Sync now" row). */
+  const [syncing, setSyncing] = useState(false);
+
+  /** Manual "Sync now": re-runs the pull and re-arms any dirty push. */
+  const forceSync = useCallback(() => setRetryTick((t) => t + 1), []);
 
   // Pull / first-sync. Re-runs on username change, connectivity regain
-  // (isOffline flips), and foreground; gated so nothing hits the network
-  // while offline.
+  // (isOffline flips), foreground, and a manual forceSync; gated so nothing
+  // hits the network while offline.
   useEffect(() => {
     if (!username || !db || isOffline || pulling.current) return;
     pulling.current = true;
+    setSyncing(true);
     setSyncError(null); // a fresh attempt clears the previous failure
     (async () => {
       // Serialized data as of the render this pull started. Compared against
@@ -145,6 +151,7 @@ export function useSync() {
         setSyncError(syncErrorLabel(e));
       } finally {
         pulling.current = false;
+        setSyncing(false);
       }
     })();
   }, [username, isOffline, retryTick, replaceAll, setSyncMeta]);
@@ -218,10 +225,33 @@ export function useSync() {
     },
     [],
   );
+
+  return { forceSync, syncing };
 }
 
-/** Mount point — renders nothing, just runs the sync lifecycle. */
-export function CloudSync() {
-  useSync();
-  return null;
+/** Public handle for components that need to prod the sync lifecycle. */
+export interface SyncControl {
+  /** Manually re-run a pull and re-arm any dirty push ("Sync now"). */
+  forceSync(): void;
+  /** True while a pull attempt is in flight. */
+  syncing: boolean;
+}
+
+const SyncControlContext = createContext<SyncControl | null>(null);
+
+/**
+ * Mount point — runs the sync lifecycle and exposes `forceSync`/`syncing` to
+ * its subtree. MUST sit below <AuthProvider> + <AppStateProvider> and wrap the
+ * screens (the profile screen's "Sync now" row reads the control).
+ */
+export function SyncProvider({ children }: { children: ReactNode }) {
+  const { forceSync, syncing } = useSync();
+  const value = useMemo<SyncControl>(() => ({ forceSync, syncing }), [forceSync, syncing]);
+  return <SyncControlContext.Provider value={value}>{children}</SyncControlContext.Provider>;
+}
+
+export function useSyncControl(): SyncControl {
+  const ctx = useContext(SyncControlContext);
+  if (!ctx) throw new Error('useSyncControl must be used within <SyncProvider>');
+  return ctx;
 }

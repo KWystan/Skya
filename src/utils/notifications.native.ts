@@ -98,9 +98,10 @@ export async function resyncSchedule(input: ScheduleInput): Promise<void> {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  const alerts = computeAlerts(tasks, notes, prefs, today, windowDays).filter(
-    (a) => a.kind !== 'digest', // digest is scheduled below as a repeating trigger
-  );
+  // All alerts — including the per-day digest — are one-off DATE triggers
+  // inside the window (the digest fires at 5 AM, or 2h before an early
+  // schedule, per computeAlerts' digestTimeFor).
+  const alerts = computeAlerts(tasks, notes, prefs, today, windowDays);
 
   for (const a of alerts) {
     try {
@@ -120,29 +121,16 @@ export async function resyncSchedule(input: ScheduleInput): Promise<void> {
       // One bad entry must not kill the rest of the rebuild.
     }
   }
-
-  if (prefs.dailyDigest) {
-    const [h, m] = prefs.digestTime.split(':').map(Number);
-    if (Number.isFinite(h) && h >= 0 && h < 24 && Number.isFinite(m) && m >= 0 && m < 60) {
-      try {
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: 'Your day, in one glance ☀️',
-            body: 'Open the app to see today’s plan and routines.',
-            data: { type: 'digest', taskId: null, noteId: null, dateK: null },
-          },
-          trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.DAILY,
-            hour: h,
-            minute: m,
-            channelId: CHANNELS.digest,
-          },
-        });
-      } catch {
-        // Same as above — never break the UI.
-      }
-    }
-  }
+  // QA instrumentation (temporary — remove after the notification phase).
+  console.log(
+    `[qa-schedule] ${alerts.length} scheduled: ` +
+      alerts
+        .map(
+          (a) =>
+            `${a.kind}:${a.taskId ?? a.noteId ?? 'digest'}@${a.dateK}->${new Date(a.at).toISOString()} "${a.title}"`,
+        )
+        .join(' | '),
+  );
 }
 
 const mapStatus = (s: { granted: boolean; status: string }): PermissionStatus =>

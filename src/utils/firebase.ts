@@ -12,9 +12,16 @@
  * There is NO Firebase Auth here: accounts are plain Firestore documents
  * keyed by username (`users/{username}`), so this module only initializes
  * Firestore.
+ *
+ * Emulator wiring (QA/dev only): set `EXPO_PUBLIC_FIREBASE_EMULATOR=1` to
+ * point the SDK at the local Firestore emulator instead of the live project.
+ * Host defaults to `10.0.2.2` (Android emulator → host loopback); a real
+ * device uses `EXPO_PUBLIC_FIREBASE_EMULATOR_HOST=localhost` plus
+ * `adb reverse tcp:8080 tcp:8080`. Inert when unset — live Firestore is
+ * unchanged.
  */
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
-import { getFirestore, type Firestore } from 'firebase/firestore';
+import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore';
 
 const env = process.env as Record<string, string | undefined>;
 
@@ -40,3 +47,12 @@ try {
 }
 
 export const db: Firestore | null = app ? getFirestore(app) : null;
+
+// QA/dev emulator hook: env-gated so production builds never touch it.
+// `EXPO_PUBLIC_FIREBASE_EMULATOR=1` routes the SDK to the local emulator;
+// the host/port defaults target the Android emulator, overridable for a
+// real device via `adb reverse` + `EXPO_PUBLIC_FIREBASE_EMULATOR_HOST=localhost`.
+const useEmulator = env.EXPO_PUBLIC_FIREBASE_EMULATOR === '1' || env.EXPO_PUBLIC_FIREBASE_EMULATOR === 'true';
+if (db && useEmulator) {
+  connectFirestoreEmulator(db, env.EXPO_PUBLIC_FIREBASE_EMULATOR_HOST ?? '10.0.2.2', Number(env.EXPO_PUBLIC_FIREBASE_EMULATOR_PORT ?? 8080));
+}

@@ -14,7 +14,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { AppStateProvider, useAppState } from '@/hooks/use-app-state';
 import { AuthProvider } from '@/hooks/use-auth';
 import { NotificationsSync } from '@/hooks/use-notifications';
-import { CloudSync } from '@/hooks/use-sync';
+import { SyncProvider } from '@/hooks/use-sync';
 import { BottomNav } from '@/components/bottom-nav';
 import { TaskSheet } from '@/components/task-sheet';
 import { TaskDetailModal } from '@/components/task-detail-modal';
@@ -131,21 +131,22 @@ function AppChrome() {
   const { detailTask, closeDetail } = useAppState();
   return (
     <View className="relative flex-1" style={{ paddingTop: insets.top }}>
-      <View className="flex-1">
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            animation: 'fade',
-            contentStyle: { backgroundColor: 'transparent' },
-          }}
-        />
-      </View>
-      <BottomNav />
-      <TaskSheet />
-      <TaskDetailModal task={detailTask} onClose={closeDetail} />
-      <Toast />
-      <NotificationsSync />
-      <CloudSync />
+      <SyncProvider>
+        <View className="flex-1">
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              animation: 'fade',
+              contentStyle: { backgroundColor: 'transparent' },
+            }}
+          />
+        </View>
+        <BottomNav />
+        <TaskSheet />
+        <TaskDetailModal task={detailTask} onClose={closeDetail} />
+        <Toast />
+        <NotificationsSync />
+      </SyncProvider>
     </View>
   );
 }

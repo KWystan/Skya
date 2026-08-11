@@ -14,13 +14,15 @@ import { Header, Text, TextInput } from '@/components/text';
 import { useAppState } from '@/hooks/use-app-state';
 import { useAuth } from '@/hooks/use-auth';
 import { useOnline } from '@/hooks/use-online';
-import { LEAD_TIME_OPTIONS, type LeadTime } from '@/utils/settings';
+import { useSyncControl } from '@/hooks/use-sync';
+import { LEAD_TIME_OPTIONS, DEFAULT_NOTIFICATIONS, DEFAULT_PROFILE, DEFAULT_SYNC, DEFAULT_THEME, type LeadTime } from '@/utils/settings';
 import { getPermissionStatus } from '@/utils/notifications';
 import { C } from '@/utils/colors';
 import { hexA, THEME_IDS, THEMES } from '@/utils/theme';
 import { type IconName } from '@/components/icon';
 import { Icon } from '@/components/icon';
 import { pickAndStoreBackground, removeBackgroundFile } from '@/utils/background';
+import { exportData, clearCache } from '@/utils/files';
 import { BACKGROUND_PRESETS, backgroundSource, isPreset } from '@/utils/background-presets';
 import { AvatarPickerModal } from '@/components/avatar-picker-modal';
 import { TimePickerModal } from '@/components/time-picker-modal';
@@ -65,8 +67,8 @@ const fmtTime = (t: string): string => {
 };
 
 export function ProfileScreen() {
-  const { profile, notifications, updateProfile, updateNotifications, showToast, theme, syncMeta, syncError } = useAppState();
-  const { user, isGuest, logOut, ready } = useAuth();
+  const { tasks, notes, templates, customCategories, profile, notifications, background, themeId, updateProfile, updateNotifications, showToast, theme, syncMeta, syncError, replaceAll } = useAppState();
+  const { user, isGuest, logOut, deleteAccount, ready } = useAuth();
   const online = useOnline();
   const router = useRouter();
 
@@ -91,17 +93,81 @@ export function ProfileScreen() {
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [quietStartOpen, setQuietStartOpen] = useState(false);
   const [quietEndOpen, setQuietEndOpen] = useState(false);
-  const [digestTimeOpen, setDigestTimeOpen] = useState(false);
+  const [syncInfoOpen, setSyncInfoOpen] = useState(false);
   const [permission, setPermission] = useState<'granted' | 'denied' | 'undetermined'>('undetermined');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     getPermissionStatus().then(setPermission);
   }, []);
 
+  // Permanently delete the account: remove the Firestore doc, sign out, and
+  // wipe every local slice — a full factory reset back to a fresh guest. The
+  // background photo file is deleted too so nothing of the account survives.
+  const confirmDelete = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    removeBackgroundFile(background);
+    const err = await deleteAccount();
+    if (err) {
+      setDeleting(false);
+      setDeleteOpen(false);
+      showToast(err);
+      return;
+    }
+    replaceAll({
+      tasks: [],
+      notes: [],
+      templates: [],
+      customCategories: [],
+      profile: DEFAULT_PROFILE,
+      notifications: DEFAULT_NOTIFICATIONS,
+      theme: DEFAULT_THEME,
+      background: null,
+      sync: DEFAULT_SYNC,
+    });
+    setDeleting(false);
+    setDeleteOpen(false);
+    showToast('Account deleted');
+  };
+
+  // "Export my data": dump the full snapshot to JSON and open the share sheet.
+  const [exporting, setExporting] = useState(false);
+  const onExport = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      await exportData({
+        tasks,
+        notes,
+        templates,
+        customCategories,
+        profile,
+        notifications,
+        theme: themeId,
+        background,
+        sync: syncMeta,
+      });
+      showToast('Export ready — check the share sheet 📤');
+    } catch {
+      showToast('Export failed — try again');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  // "Clear cache": empty the temp dir (picker temps + old exports).
+  const onClearCache = async () => {
+    await clearCache();
+    showToast('Cache cleared');
+  };
+
   // Guest state: empty name → "G" initial + "Guest" placeholder, never a
-  // hardcoded person.
+  // hardcoded person. Signed-in users fall back to their username's initial
+  // so a logged-in account never reads as "Guest".
   const nameEmpty = !profile.name.trim();
-  const initial = (profile.name.trim()[0] ?? 'G').toUpperCase();
+  const initial = (profile.name.trim()[0] ?? (isGuest ? 'G' : user?.username?.[0] ?? 'G')).toUpperCase();
   const qh = notifications.quietHours;
 
   return (
@@ -152,19 +218,31 @@ export function ProfileScreen() {
             </Pressable>
 
             <View className="flex-1 min-w-0">
-              <TextInput
-                value={profile.name}
-                onChangeText={(t) => updateProfile({ name: t })}
-                maxLength={40}
-                placeholder={nameEmpty ? 'Guest' : 'Your name'}
-                placeholderTextColor={C.slate400}
-                accessibilityLabel="Personal label"
-                className="text-slate-800 text-xl font-bold p-0 py-0.5"
-              />
-              {/* Charm, not identity — one line setting expectations. */}
-              <Text className="text-[10px] font-semibold text-slate-400 mt-0.5" numberOfLines={1}>
-                Personal label · {isGuest ? 'stays on this device' : 'synced across devices'}
-              </Text>
+              {isGuest ? (
+                <>
+                  <TextInput
+                    value={profile.name}
+                    onChangeText={(t) => updateProfile({ name: t })}
+                    maxLength={40}
+                    placeholder={nameEmpty ? 'Guest' : 'Your name'}
+                    placeholderTextColor={C.slate400}
+                    accessibilityLabel="Personal label"
+                    className="text-slate-800 text-xl font-bold p-0 py-0.5"
+                  />
+                  <Text className="text-[10px] font-semibold text-slate-400 mt-0.5" numberOfLines={1}>
+                    Guest · your data stays on this device
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Text className="text-slate-800 text-xl font-bold" numberOfLines={1}>
+                    {user?.username ?? 'Signed in'}
+                  </Text>
+                  <Text className="text-[10px] font-semibold text-slate-400 mt-0.5" numberOfLines={1}>
+                    Account · synced to the cloud
+                  </Text>
+                </>
+              )}
             </View>
           </View>
 
@@ -196,14 +274,28 @@ export function ProfileScreen() {
                   <Icon name={syncIcon} size={16} color={syncColor} strokeWidth={3} />
                 </View>
                 <View className="flex-1 min-w-0">
-                  <Text className="text-[14px] font-extrabold text-slate-800" numberOfLines={1}>
-                    {user?.username ?? 'Signed in'}
-                  </Text>
+                  <View className="flex-row items-center gap-1.5">
+                    <Text className="text-[13px] font-extrabold text-slate-800">
+                      Cloud sync
+                    </Text>
+                    <Pressable
+                      onPress={() => setSyncInfoOpen(true)}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel="What does Cloud sync do?"
+                      className="w-5 h-5 rounded-full items-center justify-center active:scale-90"
+                      style={{ backgroundColor: hexA(theme.border, 0.35) }}
+                    >
+                      <Icon name="info" size={11} color={C.slate500} strokeWidth={2.6} />
+                    </Pressable>
+                  </View>
                   <Text className="text-[11px] font-semibold text-slate-400 mt-0.5">
                     {syncLabel}
                   </Text>
                 </View>
               </View>
+              <Divider />
+              <SyncNowRow />
               <Divider />
               <FooterRow label="Sign out" danger onPress={() => logOut()} />
             </>
@@ -211,9 +303,18 @@ export function ProfileScreen() {
 
           <Divider />
           <View className="flex-row items-center gap-1.5 px-4 py-3">
-            <Icon name="check" size={12} color={C.emerald400} strokeWidth={3} />
+            <Icon
+              name="check"
+              size={12}
+              color={!isGuest && syncMeta.dirty ? C.amber500 : C.emerald400}
+              strokeWidth={3}
+            />
             <Text className="text-xs font-medium text-slate-400">
-              {isGuest ? 'All changes saved · on this device only' : 'All changes saved · synced to cloud'}
+              {isGuest
+                ? 'All changes saved · on this device only'
+                : syncMeta.dirty
+                  ? 'Unsaved changes · waiting to sync'
+                  : 'All changes saved · synced to cloud'}
             </Text>
           </View>
         </View>
@@ -226,20 +327,11 @@ export function ProfileScreen() {
             subtitle="A morning summary of today's tasks"
             info={{
               title: 'Daily digest',
-              body: 'When turned on, one digest notification fires every morning at the time you pick, giving you a quick summary of the day ahead — today’s tasks at a glance, nothing more.',
+              body: 'When turned on, one digest notification fires every morning at 5:00 AM with a quick summary of the day ahead. If you have a schedule at 5:00 AM or earlier, it fires 2 hours before your earliest task instead — the briefing always lands ahead of the day’s first commitment.',
             }}
             value={notifications.dailyDigest}
             onValueChange={(v) => updateNotifications({ dailyDigest: v })}
           />
-          {notifications.dailyDigest && (
-            <>
-              <Divider />
-              <DigestTimeRow
-                label={fmtTime(notifications.digestTime)}
-                onPress={() => setDigestTimeOpen(true)}
-              />
-            </>
-          )}
           <Divider />
           <ToggleRow
             icon="bell"
@@ -323,24 +415,36 @@ export function ProfileScreen() {
 
         {/* ── Data (footer) ── */}
         <SettingsCard title="Data">
-          <FooterRow label="Export my data" onPress={() => showToast('Coming soon')} />
+          <FooterRow label="Export my data" value={exporting ? '…' : undefined} onPress={onExport} />
           <Divider />
-          <FooterRow label="Clear cache" onPress={() => showToast('Cache cleared ✓')} />
+          <FooterRow label="Clear cache" onPress={onClearCache} />
           <Divider />
-          <FooterRow label="Delete account" danger onPress={() => showToast('Prototype — nothing deleted')} />
+          <FooterRow label="Delete account" danger onPress={() => setDeleteOpen(true)} />
         </SettingsCard>
       </ScrollView>
 
       {/* Picker overlays */}
       <AvatarPickerModal
         visible={avatarOpen}
-        name={profile.name}
+        name={isGuest ? profile.name : (user?.username ?? profile.name)}
         current={profile.avatar}
         onCancel={() => setAvatarOpen(false)}
         onConfirm={(a) => {
           updateProfile({ avatar: a });
           setAvatarOpen(false);
         }}
+      />
+      <FeatureInfoModal
+        visible={syncInfoOpen}
+        title="Cloud sync"
+        body={
+          'Your tasks, notes and settings are saved to your account in the cloud. ' +
+          'Changes on this device are pushed to your account, and changes made on ' +
+          'other devices are pulled here — so the same plan is everywhere. ' +
+          'While offline, changes are saved on this device and sync automatically ' +
+          'once you are back online.'
+        }
+        onClose={() => setSyncInfoOpen(false)}
       />
       <TimePickerModal
         visible={quietStartOpen}
@@ -360,14 +464,12 @@ export function ProfileScreen() {
           setQuietEndOpen(false);
         }}
       />
-      <TimePickerModal
-        visible={digestTimeOpen}
-        initial={notifications.digestTime}
-        onCancel={() => setDigestTimeOpen(false)}
-        onConfirm={(t) => {
-          updateNotifications({ digestTime: t });
-          setDigestTimeOpen(false);
-        }}
+      <DeleteAccountModal
+        visible={deleteOpen}
+        busy={deleting}
+        username={user && !isGuest ? user.username : undefined}
+        onCancel={() => setDeleteOpen(false)}
+        onConfirm={confirmDelete}
       />
     </View>
   );
@@ -505,6 +607,77 @@ function BackgroundRow() {
         </Pressable>
       )}
     </View>
+  );
+}
+
+/** Destructive confirm for "Delete account": warns what is permanently
+ * removed (cloud account + all local data), disables itself while the
+ * Firestore delete is in flight, and shows the failure on retry. */
+function DeleteAccountModal({
+  visible,
+  busy,
+  username,
+  onCancel,
+  onConfirm,
+}: {
+  visible: boolean;
+  busy: boolean;
+  username?: string;
+  onCancel(): void;
+  onConfirm(): void;
+}) {
+  const { theme } = useAppState();
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={busy ? undefined : onCancel} statusBarTranslucent>
+      <View className="flex-1 items-center justify-center bg-black/40 px-8">
+        <Pressable className="absolute inset-0" onPress={busy ? undefined : onCancel} accessibilityLabel="Close" />
+        <View
+          className="w-full max-w-[320px] rounded-3xl border shadow-sm px-5 py-5"
+          style={{ backgroundColor: theme.card, borderColor: hexA(theme.border, 0.6) }}
+        >
+          <View className="flex-row items-center gap-2 mb-2">
+            <View className="w-7 h-7 rounded-full items-center justify-center" style={{ backgroundColor: hexA(C.rose500, 0.12) }}>
+              <Icon name="trash" size={14} color={C.rose500} strokeWidth={2.6} />
+            </View>
+            <Header className="flex-1 text-[16px] font-extrabold text-slate-800">Delete account?</Header>
+          </View>
+          <Text className="text-[13px] font-medium text-slate-600 leading-[20px]">
+            {username ? (
+              <>
+                <Text className="font-bold text-slate-800">{username}</Text> and every task, note,
+                template and setting will be permanently deleted — this cannot be undone.
+              </>
+            ) : (
+              'Every task, note, template and setting on this device will be permanently deleted — this cannot be undone.'
+            )}
+          </Text>
+          <View className="flex-row gap-2.5 mt-4">
+            <Pressable
+              onPress={onCancel}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel="Keep my account"
+              className="flex-1 py-2.5 rounded-full items-center active:scale-[.98]"
+              style={{ backgroundColor: theme.surface }}
+            >
+              <Text className="text-[13px] font-extrabold text-slate-600">Cancel</Text>
+            </Pressable>
+            <Pressable
+              onPress={onConfirm}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel="Permanently delete account"
+              className="flex-1 py-2.5 rounded-full items-center active:scale-[.98]"
+              style={{ backgroundColor: C.rose500, opacity: busy ? 0.6 : 1 }}
+            >
+              <Text className="text-[13px] font-extrabold text-white">
+                {busy ? 'Deleting…' : 'Delete'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -721,13 +894,77 @@ function TimeChip({ label, onPress }: { label: string; onPress(): void }) {
   );
 }
 
-/** Digest time row under "Daily digest". */
-function DigestTimeRow({ label, onPress }: { label: string; onPress(): void }) {
+/**
+ * Manual sync row in the account card. "Sync now" normally; "Retry sync" after
+ * a failed push/pull (the failure text itself sits in the status line above).
+ * Disabled while a sync is in flight or the device is offline.
+ */
+function SyncNowRow() {
+  const { theme, syncError } = useAppState();
+  const { forceSync, syncing } = useSyncControl();
+  const online = useOnline();
+  const [infoOpen, setInfoOpen] = useState(false);
+  const busy = syncing || online === false;
+  const label = syncing
+    ? 'Syncing…'
+    : online === false
+      ? 'Sync now'
+      : syncError
+        ? 'Retry sync'
+        : 'Sync now';
+  const subtitle = syncing
+    ? 'Making sure everything is up to date…'
+    : online === false
+      ? "Offline — will sync when you're back online"
+      : syncError
+        ? 'Last attempt failed — tap to try again'
+        : 'Keeps this device and your others on the same plan';
+  const icon: IconName = syncing ? 'clock' : 'refresh-cw';
+  const color = syncing ? C.amber500 : online === false ? C.slate300 : syncError ? C.rose500 : C.slate400;
+
   return (
-    <View className="flex-row items-center gap-2 px-4 pl-14 py-3">
-      <Text className="text-xs font-bold text-slate-400">Deliver at</Text>
-      <TimeChip label={label} onPress={onPress} />
-    </View>
+    <Pressable
+      onPress={forceSync}
+      disabled={busy}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: busy }}
+      className="flex-row items-center gap-3 px-4 py-3 active:opacity-70"
+      style={busy ? { opacity: 0.6 } : undefined}
+    >
+      <View className="w-9 h-9 rounded-full items-center justify-center" style={{ backgroundColor: theme.surface }}>
+        <Icon name={icon} size={16} color={color} strokeWidth={2.6} />
+      </View>
+      <View className="flex-1 min-w-0">
+        <View className="flex-row items-center gap-1.5">
+          <Text className="text-[14px] font-extrabold text-slate-800">{label}</Text>
+          <Pressable
+            onPress={() => setInfoOpen(true)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="What does Sync now do?"
+            className="w-5 h-5 rounded-full items-center justify-center active:scale-90"
+            style={{ backgroundColor: hexA(theme.border, 0.35) }}
+          >
+            <Icon name="info" size={11} color={C.slate500} strokeWidth={2.6} />
+          </Pressable>
+        </View>
+        <Text className="text-[11px] font-semibold text-slate-400 mt-0.5">{subtitle}</Text>
+      </View>
+
+      <FeatureInfoModal
+        visible={infoOpen}
+        title="Sync now"
+        body={
+          'Your plan is usually kept in sync automatically — when you make ' +
+          'changes, and whenever you open the app. Tapping this just does it ' +
+          'on the spot: it grabs any changes you made on your other devices, ' +
+          'and sends yours up to your account, so every device shows the same ' +
+          'day.'
+        }
+        onClose={() => setInfoOpen(false)}
+      />
+    </Pressable>
   );
 }
 

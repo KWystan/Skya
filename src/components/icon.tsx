@@ -38,7 +38,8 @@ export type IconName =
   | 'moon'
   | 'sun'
   | 'camera'
-  | 'info';
+  | 'info'
+  | 'refresh-cw';
 
 interface IconProps {
   name: IconName;
@@ -215,6 +216,14 @@ const PATHS: Record<IconName, ReactNode> = {
       <Circle cx={12} cy={12} r={10} />
       <Path d="M12 16v-4" />
       <Path d="M12 8h.01" />
+    </>
+  ),
+  'refresh-cw': (
+    <>
+      <Path d="M21 2v6h-6" />
+      <Path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
+      <Path d="M3 22v-6h6" />
+      <Path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
     </>
   ),
 };

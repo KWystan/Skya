@@ -28,6 +28,30 @@ export const LEAD_TIME_MINUTES: Record<NotificationPrefs['leadTime'], number> = 
   '1d': 1440,
 };
 
+/* ── Daily digest standard time ──────────────────────────────────────────────
+ * Fixed rule (no per-user setting): the digest fires at 5:00 AM by default —
+ * but when the day has a schedule at 5:00 AM or earlier, it fires 2 hours
+ * before the earliest such task, so the briefing always lands ahead of the
+ * day's first commitment instead of after it.
+ */
+export const DIGEST_DEFAULT_MIN = 5 * 60; // 5:00 AM
+export const DIGEST_LEAD_MIN = 2 * 60; // fire 2h before early schedules
+
+/** Digest minute-of-day for a given date: 05:00, or earliest task ≤ 5 AM − 2h. */
+export function digestTimeFor(day: Date, tasks: Task[]): number {
+  const k = keyOf(day);
+  let earliest: number | undefined;
+  for (const t of tasks) {
+    if (!t.time) continue;
+    const occurs = t.repeat && t.repeat.freq !== 'none' ? occursOn(t.repeat, t.start, k) : t.start === k;
+    if (!occurs) continue;
+    const m = minutesOf(t.time);
+    if (m === null || m > DIGEST_DEFAULT_MIN) continue; // only ≤ 5 AM schedules matter
+    if (earliest === undefined || m < earliest) earliest = m;
+  }
+  return earliest !== undefined ? Math.max(0, earliest - DIGEST_LEAD_MIN) : DIGEST_DEFAULT_MIN;
+}
+
 export type AlertKind = 'task' | 'note' | 'digest';
 
 export interface Alert {
@@ -146,19 +170,17 @@ export function computeAlerts(
         });
       }
     }
-  }
-
-  if (prefs.dailyDigest && windowDays >= 1) {
-    const dMin = minutesOf(prefs.digestTime);
-    if (dMin !== null) {
-      const at = new Date(today.getTime() + dMin * 60_000);
+    if (prefs.dailyDigest) {
+      // Per-day digest: 5:00 AM, or 2h before the earliest ≤ 5 AM schedule.
+      const dMin = digestTimeFor(day, tasks);
+      const at = new Date(dayStart + dMin * 60_000);
       out.push({
-        id: 'digest',
+        id: `digest:${k}`,
         kind: 'digest',
         title: 'Your day, in one glance ☀️',
         body: 'Open the app to see today’s plan and routines.',
         at,
-        dateK: keyOf(today),
+        dateK: k,
       });
     }
   }

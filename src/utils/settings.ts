@@ -50,8 +50,6 @@ export interface NotificationPrefs {
   quietHours: QuietHours;
   /** Reminder lead-time chip id. */
   leadTime: LeadTime;
-  /** `"HH:MM"` 24h time the daily digest fires. */
-  digestTime: string;
 }
 
 /* ── Defaults ─────────────────────────────────────────────────────────────── */
@@ -63,12 +61,11 @@ export const DEFAULT_PROFILE: ProfileSettings = {
 };
 
 export const DEFAULT_NOTIFICATIONS: NotificationPrefs = {
-  dailyDigest: true,
+  dailyDigest: false,
   taskReminders: true,
   noteNudges: true,
   quietHours: { enabled: false, start: '22:00', end: '07:00' },
   leadTime: '30m',
-  digestTime: '08:00',
 };
 
 /* ── Cloud sync metadata ─────────────────────────────────────────────────── */
