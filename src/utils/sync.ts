@@ -16,6 +16,13 @@ import { doc, getDoc, setDoc, serverTimestamp, Timestamp } from 'firebase/firest
 import { db } from './firebase';
 import { type Snapshot } from './db';
 
+/**
+ * Set while an account deletion is in flight. Every sync write checks it, so
+ * no push can recreate (`setDoc` merges) a doc the user just deleted. The
+ * auth and sync hooks set/clear it around the delete.
+ */
+export const accountDeleting = { current: false };
+
 export interface RemoteData {
   snapshot: Snapshot;
   /** Epoch ms of the last write (from Firestore server time). */
@@ -33,6 +40,10 @@ export interface RemoteData {
  */
 export async function pushSnapshot(username: string, snapshot: Snapshot): Promise<number> {
   if (!db) throw new Error('Firestore is not configured');
+  // A deletion is in flight — abort the write. This is the last guard: the
+  // hooks already cancel pending pushes, but an in-flight write must never
+  // resurrect a deleted doc.
+  if (accountDeleting.current) return Date.now();
   const ref = doc(db, 'users', username);
   await setDoc(ref, {
     snapshot: JSON.parse(JSON.stringify(snapshot)),
@@ -62,8 +73,9 @@ export async function pullSnapshot(username: string): Promise<RemoteData | null>
   };
 }
 
-/** Minimal shape guard for a remote snapshot (protects against corrupt docs). */
-function isSnapshot(v: unknown): v is Snapshot {
+/** Minimal shape guard for a remote snapshot (protects against corrupt docs).
+ * Also used by "Import my data" to validate export files. */
+export function isSnapshot(v: unknown): v is Snapshot {
   if (!v || typeof v !== 'object') return false;
   const o = v as Record<string, unknown>;
   return (

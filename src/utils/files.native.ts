@@ -7,6 +7,7 @@
  */
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import * as DocumentPicker from 'expo-document-picker';
 import type { Snapshot } from './db';
 
 const exportName = (): string =>
@@ -23,6 +24,16 @@ export async function exportData(snapshot: Snapshot): Promise<void> {
     });
   }
   // No share sheet (odd platform) — the file is still in the cache dir.
+}
+
+/** Pick a JSON export file and return its raw contents. Throws on cancel. */
+export async function pickImportFile(): Promise<string> {
+  const res = await DocumentPicker.getDocumentAsync({
+    type: 'application/json',
+    copyToCacheDirectory: true,
+  });
+  if (res.canceled || !res.assets?.[0]) throw new Error('canceled');
+  return new File(res.assets[0].uri).text();
 }
 
 /** Empty the app cache dir and recreate it so future writes still land. */

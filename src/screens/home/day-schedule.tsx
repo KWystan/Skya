@@ -369,6 +369,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAppState } from '@/hooks/use-app-state';
 import { timeLabel12 } from '@/utils/date';
 import { DEFAULT_DURATION, taskColorByIndex, type Task } from '@/utils/events';
+import { hexA } from '@/utils/theme';
 import { TaskMark } from '@/components/task-mark';
 
 const HOUR_H = 56;
@@ -548,6 +549,9 @@ export function DaySchedule({ filter }: { filter: string }) {
         {width > 0 &&
           blocks.map((b, i) => {
             const h = Math.max(0, Math.min(b.dur * (HOUR_H / 60) - 4, hours * HOUR_H - b.top - 2));
+            // Missed: task on a past day never checked off — rose bar, but
+            // still tappable so it can be marked done from this view.
+            const missed = !b.ev.doneOn.includes(selectedK) && selectedK < todayK;
             return (
               <Pressable
                 key={b.ev.id}
@@ -564,7 +568,7 @@ export function DaySchedule({ filter }: { filter: string }) {
               >
                 <View
                   className={`flex-1 rounded-full border border-black/20 ${b.ev.doneOn.includes(selectedK) ? 'opacity-40' : ''}`}
-                  style={{ backgroundColor: taskColorByIndex(i) }}
+                  style={{ backgroundColor: missed ? '#FB7185' : taskColorByIndex(i) }}
                 />
               </Pressable>
             );
@@ -574,6 +578,7 @@ export function DaySchedule({ filter }: { filter: string }) {
             lane inside multi-lane clusters so same-start tasks don't collide. */}
         {width > 0 &&
           blocks.map((b, i) => {
+            const missed = !b.ev.doneOn.includes(selectedK) && selectedK < todayK;
             return (
               <Pressable
                 key={`${b.ev.id}-label`}
@@ -592,18 +597,26 @@ export function DaySchedule({ filter }: { filter: string }) {
                 <View className="flex-row items-center gap-1.5">
                   <View
                     className="w-1.5 h-1.5 rounded-full"
-                    style={{ backgroundColor: taskColorByIndex(i) }}
+                    style={{ backgroundColor: missed ? '#FB7185' : taskColorByIndex(i) }}
                   />
                   <Text
-                    className={`flex-1 text-[13px] font-extrabold text-slate-800 ${
-                      b.ev.doneOn.includes(selectedK) ? 'line-through text-slate-500' : ''
+                    className={`flex-1 text-[13px] font-extrabold ${
+                      b.ev.doneOn.includes(selectedK)
+                        ? 'line-through text-slate-500'
+                        : missed
+                          ? 'text-rose-700'
+                          : 'text-slate-800'
                     }`}
                     numberOfLines={1}
                   >
                     {b.ev.title}
                   </Text>
                 </View>
-                <Header className="text-[11px] font-bold text-slate-600 mt-0.5 pl-3">{rangeLabel(b)}</Header>
+                <Header
+                  className={`text-[11px] font-bold mt-0.5 pl-3 ${missed ? 'text-rose-500' : 'text-slate-600'}`}
+                >
+                  {missed ? `Missed · ${rangeLabel(b)}` : rangeLabel(b)}
+                </Header>
               </Pressable>
             );
           })}
@@ -624,7 +637,9 @@ export function DaySchedule({ filter }: { filter: string }) {
         <View className="mt-5">
           <Text className="text-[13px] font-extrabold text-slate-500 mb-2">Unscheduled</Text>
           <View className="gap-2">
-            {unscheduled.map((ev) => (
+            {unscheduled.map((ev) => {
+              const missed = !ev.doneOn.includes(selectedK) && selectedK < todayK;
+              return (
               <Pressable
                 key={ev.id}
                 onPress={() => openDetail(ev)}
@@ -632,21 +647,29 @@ export function DaySchedule({ filter }: { filter: string }) {
                 className={`rounded-2xl shadow-sm p-3 flex-row items-center gap-3 active:scale-[.98] ${
                   ev.doneOn.includes(selectedK) ? 'opacity-60' : ''
                 }`}
-                style={{ backgroundColor: theme.card }}
+                style={{ backgroundColor: missed ? hexA('#F43F5E', 0.07) : theme.card }}
               >
                 <View className="flex-1 min-w-0">
                   <Text
                     className={`text-[14px] font-extrabold text-slate-800 ${
-                      ev.doneOn.includes(selectedK) ? 'line-through text-slate-300' : ''
+                      ev.doneOn.includes(selectedK)
+                        ? 'line-through text-slate-300'
+                        : missed
+                          ? 'text-rose-700'
+                          : ''
                     }`}
                     numberOfLines={1}
                   >
                     {ev.title}
                   </Text>
+                  {missed && (
+                    <Header className="text-[10px] font-bold text-rose-500 mt-0.5">Missed</Header>
+                  )}
                 </View>
                 <TaskMark task={ev} />
               </Pressable>
-            ))}
+              );
+            })}
           </View>
         </View>
       )}

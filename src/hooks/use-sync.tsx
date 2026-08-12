@@ -30,7 +30,7 @@ import { AppState } from 'react-native';
 import { useAuth } from './use-auth';
 import { useAppState } from './use-app-state';
 import { useOnline } from './use-online';
-import { pullSnapshot, pushSnapshot } from '@/utils/sync';
+import { accountDeleting, pullSnapshot, pushSnapshot } from '@/utils/sync';
 import { db } from '@/utils/firebase';
 import type { Snapshot } from '@/utils/db';
 
@@ -57,6 +57,12 @@ export function useSync() {
   const isOffline = online === false;
 
   const username = user && !isGuest ? user.key : null;
+
+  // Synchronous mirror of the signed-in username — async handlers (a pull or
+  // push in flight when the user signs out or deletes the account) must not
+  // land their result afterward.
+  const userRef = useRef(username);
+  userRef.current = username;
 
   // Latest slices + sync meta for async handlers (avoids stale closures).
   const snap = useRef<Snapshot>({
@@ -93,7 +99,7 @@ export function useSync() {
   // (isOffline flips), foreground, and a manual forceSync; gated so nothing
   // hits the network while offline.
   useEffect(() => {
-    if (!username || !db || isOffline || pulling.current) return;
+    if (!username || !db || isOffline || pulling.current || accountDeleting.current) return;
     pulling.current = true;
     setSyncing(true);
     setSyncError(null); // a fresh attempt clears the previous failure
@@ -106,6 +112,10 @@ export function useSync() {
       const beforeKey = JSON.stringify([tasks, notes, templates, customCategories, profile, notifications, themeId, background]);
       try {
         const remote = await pullSnapshot(username);
+        // Dropped when the user signed out (or a deletion started) mid-pull:
+        // adopting the remote now would resurrect deleted account data into
+        // local state (and re-marking it as synced would hide the problem).
+        if (accountDeleting.current || userRef.current !== username) return;
         const localT = snap.current.sync.syncedAt ?? 0;
         // An edit committed mid-pull (its dirty set via effect, not yet
         // flushed) is caught by the serialized-key change.
@@ -173,6 +183,10 @@ export function useSync() {
       return;
     }
 
+    // An account deletion is in flight — freeze the baseline/dirty bookkeeping
+    // and never schedule a push (it would recreate the just-deleted doc).
+    if (accountDeleting.current) return;
+
     const key = JSON.stringify([tasks, notes, templates, customCategories, profile, notifications, themeId, background]);
     if (baselineUser.current !== username) {
       // First run for this account: baseline only.
@@ -197,6 +211,7 @@ export function useSync() {
       if (!dirtyRef.current) return; // the pull already synced it
       try {
         const t = await pushSnapshot(username, snap.current);
+        if (accountDeleting.current) return; // account deleted mid-push — don't touch meta
         dirtyRef.current = false;
         setSyncMeta({ syncedAt: t, dirty: false });
         setSyncError(null);

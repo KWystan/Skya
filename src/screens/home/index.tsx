@@ -21,7 +21,7 @@ import { TaskList } from './task-list';
 import { DaySchedule } from './day-schedule';
 
 export function HomeScreen() {
-  const { selected, selectedK, todayK, monthEvents, toggleTask, showToast, categories, theme } =
+  const { selected, selectedK, todayK, covering, monthEvents, toggleTask, showToast, categories, theme } =
     useAppState();
 
   const [applyFor, setApplyFor] = useState<TaskTemplate | null>(null);
@@ -52,6 +52,12 @@ export function HomeScreen() {
   );
 
   const active = filters.find((f) => f.id === filter) ?? filters[0];
+
+  /** Unchecked tasks on a past day — highlighted as missed below the title. */
+  const missedCount = useMemo(
+    () => (selectedK < todayK ? covering(selectedK).filter((t) => !t.doneOn.includes(selectedK)).length : 0),
+    [selectedK, todayK, covering],
+  );
 
   const handleToggle = (id: string) => {
     const base = id.split('#')[0]; // recurring copies carry a `#<date-key>` suffix
@@ -113,8 +119,11 @@ export function HomeScreen() {
               </View>
             </View>
           </View>
-          <Header className="text-[13px] font-semibold text-slate-400">
+          <Header
+            className={`text-[13px] font-semibold ${missedCount > 0 ? 'text-rose-500 font-extrabold' : 'text-slate-400'}`}
+          >
             {MONTHS[selected.getMonth()]} {selected.getDate()}, {selected.getFullYear()}
+            {missedCount > 0 ? ` · ${missedCount} missed` : ''}
           </Header>
 
           {filterOpen && (

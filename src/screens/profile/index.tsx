@@ -8,21 +8,31 @@
  * An about/data footer closes the page.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { Image, Linking, Modal, Pressable, ScrollView, Switch, View } from 'react-native';
+import { Image, Linking, Modal, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Header, Text, TextInput } from '@/components/text';
 import { useAppState } from '@/hooks/use-app-state';
 import { useAuth } from '@/hooks/use-auth';
 import { useOnline } from '@/hooks/use-online';
 import { useSyncControl } from '@/hooks/use-sync';
-import { LEAD_TIME_OPTIONS, DEFAULT_NOTIFICATIONS, DEFAULT_PROFILE, DEFAULT_SYNC, DEFAULT_THEME, type LeadTime } from '@/utils/settings';
+import {
+  DEFAULT_NOTIFICATIONS,
+  DEFAULT_PROFILE,
+  DEFAULT_SYNC,
+  DEFAULT_THEME,
+  LEAD_TIME_OPTIONS,
+  type LeadTime,
+} from '@/utils/settings';
 import { getPermissionStatus } from '@/utils/notifications';
+import { APP_DISPLAY } from '@/utils/app-info';
+import { installUpdateApk } from '@/utils/install-update';
 import { C } from '@/utils/colors';
 import { hexA, THEME_IDS, THEMES } from '@/utils/theme';
 import { type IconName } from '@/components/icon';
 import { Icon } from '@/components/icon';
 import { pickAndStoreBackground, removeBackgroundFile } from '@/utils/background';
-import { exportData, clearCache } from '@/utils/files';
+import { exportData, clearCache, pickImportFile } from '@/utils/files';
+import { isSnapshot } from '@/utils/sync';
 import { BACKGROUND_PRESETS, backgroundSource, isPreset } from '@/utils/background-presets';
 import { AvatarPickerModal } from '@/components/avatar-picker-modal';
 import { TimePickerModal } from '@/components/time-picker-modal';
@@ -97,6 +107,7 @@ export function ProfileScreen() {
   const [permission, setPermission] = useState<'granted' | 'denied' | 'undetermined'>('undetermined');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [installing, setInstalling] = useState(false);
 
   useEffect(() => {
     getPermissionStatus().then(setPermission);
@@ -161,6 +172,43 @@ export function ProfileScreen() {
   const onClearCache = async () => {
     await clearCache();
     showToast('Cache cleared');
+  };
+
+  // "Import my data": pick a JSON export, validate it, and adopt it as the
+  // local snapshot. Sync bookkeeping is reset (a stale syncedAt from another
+  // device must not fool the conflict check) and a custom background photo
+  // path from another device is dropped (the file won't exist here) — the
+  // bundled presets survive.
+  const [importing, setImporting] = useState(false);
+  const onImport = async () => {
+    if (importing) return;
+    setImporting(true);
+    try {
+      const raw = JSON.parse(await pickImportFile()) as unknown;
+      if (!isSnapshot(raw)) throw new Error('invalid snapshot');
+      const s = { ...raw, sync: DEFAULT_SYNC };
+      replaceAll({
+        ...s,
+        background: s.background && !isPreset(s.background) ? null : s.background,
+      });
+      showToast('Data imported ✓');
+    } catch {
+      showToast('Import failed — pick a valid export file');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  // "Install update": pick an APK on this device and hand it to Android's
+  // package installer (a normal in-place update — same app ID + signing key
+  // keeps all local data). Android-only; the row is hidden elsewhere.
+  const onInstallUpdate = async () => {
+    if (installing) return;
+    setInstalling(true);
+    const res = await installUpdateApk();
+    setInstalling(false);
+    if (res.ok) return;
+    if (res.message !== 'cancelled') showToast(res.message);
   };
 
   // Guest state: empty name → "G" initial + "Guest" placeholder, never a
@@ -406,8 +454,18 @@ export function ProfileScreen() {
 
         {/* ── About (footer) ── */}
         <SettingsCard title="About">
-          <FooterRow label="Version" value="1.0.0" />
+          <FooterRow label="Version" value={APP_DISPLAY} />
           <Divider />
+          {Platform.OS === 'android' && (
+            <>
+              <FooterRow
+                label="Install update"
+                value={installing ? '…' : undefined}
+                onPress={onInstallUpdate}
+              />
+              <Divider />
+            </>
+          )}
           <FooterRow label="Privacy Policy" onPress={() => router.push('/privacy')} />
           <Divider />
           <FooterRow label="Terms of Service" onPress={() => router.push('/terms')} />
@@ -416,6 +474,8 @@ export function ProfileScreen() {
         {/* ── Data (footer) ── */}
         <SettingsCard title="Data">
           <FooterRow label="Export my data" value={exporting ? '…' : undefined} onPress={onExport} />
+          <Divider />
+          <FooterRow label="Import my data" value={importing ? '…' : undefined} onPress={onImport} />
           <Divider />
           <FooterRow label="Clear cache" onPress={onClearCache} />
           <Divider />

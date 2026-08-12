@@ -19,6 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { deleteDoc, deleteField, doc, getDoc, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db, firebaseReady } from '@/utils/firebase';
+import { accountDeleting } from '@/utils/sync';
 
 /** Where the active username is persisted across launches. */
 const SESSION_KEY = 'auth.username';
@@ -102,13 +103,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!snap.exists()) {
         // First use of this username → create the account.
         await setDoc(ref, { passwordHash: hash, createdAt: serverTimestamp() });
-      } else if (snap.data()?.passwordHash !== hash) {
-        // Pre-hash accounts store the plaintext in `password` — upgrade in
-        // place on a successful match so the credential stops sitting in the
-        // doc after one sign-in.
+      } else {
         const stored = snap.data() as Record<string, unknown> | undefined;
-        if (stored?.password !== password) return 'Incorrect password. Try again.';
-        await updateDoc(ref, { passwordHash: hash, password: deleteField() });
+        if (stored?.passwordHash === hash) {
+          // Already this account — nothing to do.
+        } else if (stored?.password === password) {
+          // Pre-hash accounts store the plaintext in `password` — upgrade in
+          // place on a successful match so the credential stops sitting in
+          // the doc after one sign-in.
+          await updateDoc(ref, { passwordHash: hash, password: deleteField() });
+        } else if (!stored?.passwordHash && !stored?.password) {
+          // Hash-less doc: an account that was deleted and then recreated by
+          // the sync's first push. The old account is gone, so this is a
+          // fresh registration — adopt it with the new credential.
+          await updateDoc(ref, { passwordHash: hash });
+        } else {
+          return 'Incorrect password. Try again.';
+        }
       }
       await AsyncStorage.setItem(SESSION_KEY, key);
       setUser({ username, key });
@@ -129,16 +140,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const current = user;
     if (!current) return null;
     if (!firebaseReady || !db) return 'Cloud sync is not configured.';
+    accountDeleting.current = true;
     try {
+      // Sign out FIRST: the sync effect re-runs with no username and cancels
+      // any pending debounced push — a push landing after the delete would
+      // recreate the doc (setDoc merges). The accountDeleting flag additionally
+      // blocks pulls/pushes while the delete is in flight.
+      await logOut();
       // Firestore treats deleting a missing doc as a successful no-op, so a
       // stale/missing account still resolves to "deleted".
       await deleteDoc(doc(db, 'users', current.key));
     } catch (e) {
-      // Cloud delete failed (offline / rules) — keep the session and local
-      // data so the user can retry; nothing was deleted.
+      // Cloud delete failed (offline / rules) — restore the session and keep
+      // the local data so the user can retry; nothing was deleted.
+      accountDeleting.current = false;
+      await AsyncStorage.setItem(SESSION_KEY, current.key).catch(() => {});
+      setUser(current);
       return networkLabel(e);
     }
-    await logOut();
+    accountDeleting.current = false;
     return null;
   };
 

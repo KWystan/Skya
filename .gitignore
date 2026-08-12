@@ -8,6 +8,7 @@ node_modules/
 dist/
 web-build/
 expo-env.d.ts
+.eas/
 
 # Native
 .kotlin/
@@ -25,6 +26,14 @@ expo-env.d.ts
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+*.log
+
+# dev artifacts (throwaway repros, screenshots, UI dumps, QA notes)
+repro*.mjs
+screen*.png
+wd.xml
+qa-report.md
+prototype.html
 
 # macOS
 .DS_Store
@@ -38,6 +47,10 @@ yarn-error.*
 firebase-admin-sdk.json
 *.service-account.json
 *firebase-adminsdk*
+
+# release signing — NEVER commit; losing the keystore breaks all future updates
+release-keys/
+keystore.properties
 
 # typescript
 *.tsbuildinfo

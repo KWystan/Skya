@@ -26,7 +26,7 @@ export function TaskList({
   filter: string;
   onToggle(id: string): void;
 }) {
-  const { selectedK, covering, openDetail, theme, runningTaskId, timerStartedAt } = useAppState();
+  const { selectedK, todayK, covering, openDetail, theme, runningTaskId, timerStartedAt } = useAppState();
 
   const items = useMemo(() => {
     const list = covering(selectedK).filter((ev) => filter === 'all' || ev.cat === filter);
@@ -54,6 +54,10 @@ export function TaskList({
     <View className="gap-2 mt-2">
       {items.map((ev, i) => {
         const done = ev.doneOn.includes(selectedK);
+        // A task on a past day that was never checked off is "missed" — it
+        // gets a rose highlight, but the checkbox stays tappable so the user
+        // can still mark it done (completion is per-day).
+        const missed = !done && selectedK < todayK;
         return (
         <Pressable
           key={ev.id}
@@ -63,13 +67,14 @@ export function TaskList({
             done ? 'opacity-60' : ''
           }`}
           style={{
-            backgroundColor: theme.card,
+            backgroundColor: missed ? hexA('#F43F5E', 0.07) : theme.card,
             // Colored left edge (follows the rounded corners) + a soft glow
             // in the task's assigned color — rotated per row so adjacent
-            // cards always show very different hues.
+            // cards always show very different hues. Missed tasks switch to
+            // a rose edge.
             borderLeftWidth: 4,
-            borderLeftColor: taskColorByIndex(i),
-            shadowColor: taskColorByIndex(i),
+            borderLeftColor: missed ? '#F43F5E' : taskColorByIndex(i),
+            shadowColor: missed ? '#F43F5E' : taskColorByIndex(i),
             shadowOpacity: 0.25,
             shadowRadius: 8,
             shadowOffset: { width: 0, height: 3 },
@@ -92,10 +97,18 @@ export function TaskList({
                 runningTaskId === ev.id.split('#')[0] &&
                 timerStartedAt !== null;
               const priority = ev.priority === 'high' || ev.priority === 'important';
-              if (!ev.time && !isMulti(ev) && !running && !ev.subs?.length && !priority) return null;
+              if (!ev.time && !isMulti(ev) && !running && !ev.subs?.length && !priority && !missed) return null;
               return (
                 <View className="flex-row items-center gap-1.5 mt-0.5">
                   {priority && <PriorityChip priority={ev.priority} />}
+                  {missed && (
+                    <View className="flex-row items-center gap-1 px-1.5 py-0.5 rounded-full bg-rose-100">
+                      <Icon name="alert-triangle" size={8} color="#BE123C" strokeWidth={3} />
+                      <Header className="text-[9px] font-bold" style={{ color: '#BE123C' }}>
+                        MISSED
+                      </Header>
+                    </View>
+                  )}
                   {ev.time ? (
                     <Header className="text-[11px] font-bold text-slate-400" numberOfLines={1}>
                       {timeLabel12(ev.time)}
